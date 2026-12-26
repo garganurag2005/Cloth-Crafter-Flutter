@@ -1,0 +1,200 @@
+part of 'main.dart';
+
+String day(dynamic value) => value is Timestamp
+    ? value.toDate().toLocal().toString().substring(0, 10)
+    : 'Choose date';
+
+class Editor extends StatefulWidget {
+  final String title, submit;
+  final Map<String, String> fields;
+  final Data initial;
+  final String? photoPath, dateKey;
+  final bool onboarding;
+  final Future<void> Function(Data) save;
+  const Editor(
+    this.title,
+    this.fields,
+    this.save, {
+    this.submit = 'Save',
+    this.initial = const {},
+    this.photoPath,
+    this.dateKey,
+    this.onboarding = false,
+    super.key,
+  });
+  @override
+  State<Editor> createState() => _EditorState();
+}
+
+class _EditorState extends State<Editor> {
+  late final Data values = {...widget.initial};
+  late final photos = List<String>.from(values['photos'] ?? []);
+  final pending = <XFile>[];
+  @override
+  Widget build(BuildContext context) {
+    final date = widget.dateKey;
+    return page(widget.title, [
+      heading(widget.title),
+      for (final entry in widget.fields.entries)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: TextFormField(
+            initialValue: values[entry.key]?.toString(),
+            maxLines: entry.key == 'amount' ? 1 : 3,
+            minLines: 1,
+            maxLength: 2000,
+            decoration: InputDecoration(
+              labelText: entry.value,
+              counterText: '',
+            ),
+            keyboardType: entry.key == 'amount'
+                ? TextInputType.number
+                : TextInputType.multiline,
+            onChanged: (v) => values[entry.key] = v.trim(),
+          ),
+        ),
+      if (values.containsKey('service'))
+        DropdownButtonFormField<String>(
+          initialValue: values['service'],
+          items: [
+            for (final s in ['Stitching', 'Alterations', 'Custom outfit'])
+              DropdownMenuItem(value: s, child: Text(s)),
+          ],
+          onChanged: (s) => values['service'] = s,
+        ),
+      if (values.containsKey('available'))
+        SwitchListTile(
+          title: const Text('Accepting requests'),
+          value: values['available'],
+          onChanged: (b) => setState(() => values['available'] = b),
+        ),
+      if (date != null)
+        ListTile(
+          leading: const Icon(Icons.calendar_month),
+          title: Text(
+            date == 'delivery' ? 'Estimated delivery' : 'Preferred date',
+          ),
+          subtitle: Text(day(values[date])),
+          onTap: () async {
+            final now = DateTime.now();
+            final picked = await showDatePicker(
+              context: context,
+              firstDate: now,
+              lastDate: DateTime(now.year + 3),
+            );
+            if (picked != null) {
+              setState(
+                () => values[date] = Timestamp.fromDate(
+                  DateTime(picked.year, picked.month, picked.day, 23, 59),
+                ),
+              );
+            }
+          },
+        ),
+      if (widget.photoPath != null) ...[
+        if (photos.isNotEmpty) gallery(widget.photoPath!, photos),
+        Wrap(
+          children: [
+            for (final file in [...photos, ...pending])
+              InputChip(
+                label: Text(
+                  'Photo ${[...photos, ...pending].indexOf(file) + 1}',
+                ),
+                onDeleted: () => setState(() {
+                  photos.remove(file);
+                  pending.remove(file);
+                }),
+              ),
+          ],
+        ),
+        if (photos.length + pending.length < 8)
+          ActionButton('Add photo', () async {
+            final file = await ImagePicker().pickImage(
+              source: ImageSource.gallery,
+              maxWidth: 1600,
+              imageQuality: 85,
+            );
+            if (file != null && mounted) setState(() => pending.add(file));
+          }),
+      ],
+      ActionButton(widget.submit, () async {
+        for (final e in widget.fields.entries) {
+          if (e.key != 'notes' &&
+              (values[e.key] ?? '').toString().trim().isEmpty) {
+            throw 'Enter ${e.value}';
+          }
+        }
+        if (date != null && values[date] == null) throw 'Select a date';
+        final data = {...values};
+        if (data.containsKey('amount')) {
+          final amount = int.tryParse(data['amount'].toString()) ?? 0;
+          if (amount <= 0) throw 'Enter a positive whole amount';
+          data['amount'] = amount;
+        }
+        if (widget.photoPath != null) {
+          while (pending.isNotEmpty) {
+            final file = pending.first;
+            final bytes = await file.readAsBytes();
+            if (bytes.length >= 8388608) throw 'Use an image smaller than 8 MB';
+            final id = db.collection('ids').doc().id;
+            final type = bytes.first == 137
+                ? 'png'
+                : bytes.first == 82
+                ? 'webp'
+                : 'jpeg';
+            await storage
+                .ref('${widget.photoPath}/$id')
+                .putData(bytes, SettableMetadata(contentType: 'image/$type'));
+            photos.add(id);
+            pending.removeAt(0);
+          }
+          data['photos'] = photos;
+        }
+        await widget.save(data);
+        if (context.mounted && !widget.onboarding) context.pop();
+      }),
+    ], actions: widget.onboarding ? [logout()] : null);
+  }
+}
+
+Widget gallery(String path, List photos) => SizedBox(
+  height: 200,
+  child: PageView(
+    children: [
+      for (final file in photos)
+        Photo('$path/$file', key: ValueKey('$path/$file')),
+    ],
+  ),
+);
+
+class Photo extends StatefulWidget {
+  final String path;
+  const Photo(this.path, {super.key});
+  @override
+  State<Photo> createState() => _PhotoState();
+}
+
+class _PhotoState extends State<Photo> {
+  late final bytes = storage.ref(widget.path).getData(8388608);
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Uint8List?>(
+    future: bytes,
+    builder: (_, s) => s.hasError
+        ? note('Photo unavailable')
+        : !s.hasData
+        ? loading
+        : GestureDetector(
+            onTap: () => showDialog(
+              context: context,
+              builder: (_) => Dialog(
+                child: InteractiveViewer(child: Image.memory(s.data!)),
+              ),
+            ),
+            child: Image.memory(
+              s.data!,
+              fit: BoxFit.cover,
+              errorBuilder: (_, e, st) => note('Invalid image'),
+            ),
+          ),
+  );
+}

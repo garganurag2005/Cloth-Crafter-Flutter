@@ -1,0 +1,81 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{db}/documents {
+  function uid(){return request.auth.uid;}
+  function signed(){return request.auth != null;}
+  function role(id){return get(/databases/$(db)/documents/accounts/$(id)).data.role;}
+  function next(){return request.resource.data;}
+  function changed(keys){return next().diff(resource.data).affectedKeys().hasOnly(keys);}
+  function str(s){return s is string && s.size()>0 && s.size()<=2000;}
+  function member(d){return signed() && (d.owner==uid() || d.peer==uid());}
+  function initial(status){
+   return next().status==status && next().history.keys().hasOnly([status]) && next().history[status]==request.time;
+  }
+  function step(from,to){
+   let n=next();
+   return resource.data.status==from && n.status in to &&
+    n.history.diff(resource.data.history).affectedKeys().hasOnly([n.status]) && n.history[n.status]==request.time;
+  }
+  match /accounts/{id}{
+   allow read: if uid()==id;
+   allow create: if uid()==id && next().keys().hasOnly(['role']) && next().role in ['Customer','Tailor','Boutique'];
+  }
+  match /customers/{id}{
+   allow read: if uid()==id;
+   allow create,update: if uid()==id && role(id)=='Customer' && str(next().name) && str(next().city);
+  }
+  match /providers/{id}{
+   allow read: if signed();
+   allow create,update: if uid()==id && role(id) in ['Tailor','Boutique'] && next().role==role(id)
+   && next().keys().hasOnly(['name','city','role','services','skills','prices','experience','available','photos'])
+   && str(next().name) && str(next().city) && str(next().services) && str(next().skills) && str(next().prices)
+   && str(next().experience) && next().available is bool && next().photos is list && next().photos.size()<=8;
+  }
+  match /orders/{id}{
+   allow read: if member(resource.data);
+   allow create: if next().owner==uid() && role(uid())=='Customer' && role(next().peer) in ['Tailor','Boutique']
+    && get(/databases/$(db)/documents/providers/$(next().peer)).data.available==true
+    && next().keys().hasOnly(['owner','peer','name','provider','service','title','measurements','preferred','notes','photos','status','history'])
+    && str(next().name) && str(next().provider) && str(next().title) && str(next().measurements)
+    && next().preferred is timestamp && next().notes is string && next().photos is list && next().photos.size()<=8
+    && next()['service'] in ['Stitching','Alterations','Custom outfit'] && initial('Requested');
+   allow update: if member(resource.data) && (
+    (uid()==resource.data.peer && step('Requested',['Quoted']) && changed(['status','history','amount','delivery'])
+      && next().amount is int && next().amount>0 && next().delivery is timestamp && next().delivery>=request.time)
+    || (changed(['status','history']) && (
+      (uid()==resource.data.owner && step('Quoted',['Confirmed','Quote declined'])) ||
+      (uid()==resource.data.peer && (step('Requested',['Declined']) || step('Confirmed',['In progress']) ||
+       step('In progress',['Ready']) || step('Ready',['Delivered']))))));
+  }
+  match /reviews/{id}{
+   function valid(){
+    let o=get(/databases/$(db)/documents/orders/$(id)).data;
+    return o.owner==uid() && o.status=='Delivered' && next().peer==o.peer;
+   }
+   allow read: if signed();
+   allow create: if valid() && next().keys().hasOnly(['peer','stars','text']) && next().stars is int && next().stars in [1,2,3,4,5] && str(next().text);
+  }
+  match /jobs/{id}{
+   allow read: if signed();
+   allow create: if role(uid())=='Boutique' && next().peer==uid() &&
+    next().keys().hasOnly(['peer','title','skills','city','pay','type']) &&
+    str(next().title) && str(next().skills) && str(next().city) && str(next().pay) && str(next().type);
+  }
+  match /applications/{id}{
+   allow read: if member(resource.data);
+   allow create: if role(uid())=='Tailor' && next().owner==uid() && id==next().job+'_'+uid()
+    && next().job.matches('[a-zA-Z0-9]{20}') && next().keys().hasOnly(['owner','peer','job','title','status','history'])
+    && exists(/databases/$(db)/documents/providers/$(request.auth.uid))
+    && next().peer==get(/databases/$(db)/documents/jobs/$(next().job)).data.peer
+    && next().title==get(/databases/$(db)/documents/jobs/$(next().job)).data.title && initial('Applied');
+   allow update: if uid()==resource.data.peer && changed(['status','history']) &&
+    (step('Applied',['Shortlisted','Hired','Rejected']) || step('Shortlisted',['Hired','Rejected']));
+  }
+  match /{kind}/{id}/messages/{msg}{
+   function participant(){return kind in ['orders','applications'] && member(get(/databases/$(db)/documents/$(kind)/$(id)).data);}
+   allow read: if participant();
+   allow create: if participant() && next().keys().hasOnly(['author','text','time']) && next().author==uid() && str(next().text) && next().time==request.time;
+  }
+ }
+}
+

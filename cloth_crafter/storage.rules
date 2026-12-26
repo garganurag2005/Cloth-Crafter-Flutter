@@ -1,0 +1,21 @@
+rules_version = '2';
+service firebase.storage {
+ match /b/{bucket}/o {
+  function image(){return request.resource.size<8*1024*1024 && request.resource.contentType.matches('image/(jpeg|png|webp)');}
+  match /portfolio/{user}/{file}{
+   allow read: if request.auth!=null;
+   allow create: if request.auth.uid==user && image() &&
+    firestore.get(/databases/(default)/documents/accounts/$(user)).data.role in ['Tailor','Boutique'];
+  }
+  match /references/{user}/{order}/{file}{
+   function assigned(){
+    let d=firestore.get(/databases/(default)/documents/orders/$(order)).data;
+    return d.owner==user && d.peer==request.auth.uid && file in d.photos;
+   }
+   allow read: if request.auth!=null && (request.auth.uid==user || assigned());
+   allow create: if request.auth.uid==user && image() &&
+    firestore.get(/databases/(default)/documents/accounts/$(user)).data.role=='Customer' &&
+    !firestore.exists(/databases/(default)/documents/orders/$(order));
+  }
+ }
+}

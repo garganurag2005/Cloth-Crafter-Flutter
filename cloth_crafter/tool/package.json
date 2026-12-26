@@ -1,0 +1,5 @@
+{
+ "private": true,
+ "scripts": {"demo": "node demo.mjs"},
+ "dependencies": {"firebase": "11.10.0"}
+}

@@ -16,6 +16,23 @@ service cloud.firestore {
    return resource.data.status==from && n.status in to &&
     n.history.diff(resource.data.history).affectedKeys().hasOnly([n.status]) && n.history[n.status]==request.time;
   }
+  function imageUpload(user) {
+    return uid()==user && next().keys().hasOnly(['image']) && next().image is bytes
+      && next().image.size()>0 && next().image.size()<=900000;
+  }
+  match /photoStore/{user}/portfolio/{file}{
+    allow get: if signed();
+    allow create: if imageUpload(user) && role(user) in ['Tailor','Boutique'];
+  }
+  match /photoStore/{user}/references/{order}/images/{file}{
+    function assignedPhoto() {
+      let o=get(/databases/$(db)/documents/orders/$(order)).data;
+      return o.owner==user && o.peer==uid() && file in o.photos;
+    }
+    allow get: if signed() && (user==uid() || assignedPhoto());
+    allow create: if imageUpload(user) && role(user)=='Customer'
+       && !exists(/databases/$(db)/documents/orders/$(order));
+  }
   match /accounts/{id}{
    allow read: if uid()==id;
    allow create: if uid()==id && next().keys().hasOnly(['role']) && next().role in ['Customer','Tailor','Boutique'];

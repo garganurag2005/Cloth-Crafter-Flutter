@@ -1,0 +1,1 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"><application android:label="Cloth Crafter Online" tools:replace="android:label" android:usesCleartextTraffic="false"/></manifest>

@@ -50,17 +50,23 @@ try {
 
 Open a fresh terminal and load LocalTools again after removing the temporary drive. The standalone ZIP uses standard Flutter and Firebase tooling and does not include the laptop's SDKs.
 
-## Live Firebase
+## Online Android edition
 
-Register Android package `com.clothcrafter.cloth_crafter`. Enable Email/Password sign-in, create Firestore in Native mode and provision the default Storage bucket. Enable Storage access to Firestore when prompted for cross-service rules. Copy `live.example.json` to `live.json`, using your Android Firebase app's client settings. Use the bucket name without gs:// and keep DEMO false. Never put service account credentials here.
+Install Cloth-Crafter-Online.apk on each phone and open **Cloth Crafter Online**. Sign up once, then use the same email and password on other devices. Local emulator accounts and photos do not transfer. Keep the old demo app only for testing. The online edition does not require USB, localhost or the laptop.
+
+The release package is com.clothcrafter.cloth_crafter.online. For a separate deployment register that package, enable Email/Password authentication and create the default Firestore database in Native mode. Copy live.example.json to live.json and replace the placeholders with the Firebase client settings. Keep DEMO false. Do not supply service account credentials. Never commit signing keys or passwords.
+
+This edition uses PHOTO_DOCUMENTS=true to store compressed images as separate Firestore documents limited to 900,000 bytes each. The order owner and assigned provider can read reference photos. Signed-in users can read portfolio photos. Use a smaller photo if the compressed file is too large. The original Storage backend is available by setting PHOTO_DOCUMENTS=false with a provisioned bucket and deploying storage.rules. Switching backends does not migrate old files.
+
+Deploy to a dedicated project. Configure CC_STORE as the path to a private PKCS12 signing keystore with alias clothcrafter, and CC_PASSWORD as its password for the build session. Keep a secure backup of the same signing key for future upgrades.
 
 ```sh
 firebase login
-firebase deploy --only firestore:rules,storage --project YOUR_PROJECT_ID
-flutter run --dart-define-from-file=live.json
+firebase deploy --only auth,firestore:rules --project YOUR_PROJECT_ID
+flutter build apk --release --dart-define-from-file=live.json --build-number=2 --build-name=1.1.0
 ```
 
-Deploy to a dedicated project because the rules replace existing access policies. The demo script always uses localhost.
+The local web demo and USB APKs still use Firebase emulators. Never enter production credentials into those versions.
 
 ## Checks
 
@@ -71,7 +77,7 @@ flutter test
 flutter build apk --debug
 ```
 
-Find a successful build at `build/app/outputs/flutter-apk/app-debug.apk`. For live builds pass the same live JSON flag. Configure release signing before distribution.
+Find a successful build at `build/app/outputs/flutter-apk/app-debug.apk`. For live builds pass the same live JSON flag. Use the online edition instructions for release builds.
 
 ## Code map
 

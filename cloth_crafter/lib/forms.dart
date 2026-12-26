@@ -111,8 +111,9 @@ class _EditorState extends State<Editor> {
           ActionButton('Add photo', () async {
             final file = await ImagePicker().pickImage(
               source: ImageSource.gallery,
-              maxWidth: 1600,
-              imageQuality: 85,
+              maxWidth: usePhotoDocuments ? 1280 : 1600,
+              maxHeight: usePhotoDocuments ? 1280 : null,
+              imageQuality: usePhotoDocuments ? 74 : 85,
             );
             if (file != null && mounted) setState(() => pending.add(file));
           }),
@@ -142,9 +143,18 @@ class _EditorState extends State<Editor> {
                 : bytes.first == 82
                 ? 'webp'
                 : 'jpeg';
-            await storage
-                .ref('${widget.photoPath}/$id')
-                .putData(bytes, SettableMetadata(contentType: 'image/$type'));
+            if (usePhotoDocuments) {
+              if (bytes.length > 900000) {
+                throw 'Please choose a smaller photo (under 900 KB after compression).';
+              }
+              await photoDocument(
+                '${widget.photoPath}/$id',
+              ).set({'image': Blob(bytes)});
+            } else {
+              await storage
+                  .ref('${widget.photoPath}/$id')
+                  .putData(bytes, SettableMetadata(contentType: 'image/$type'));
+            }
             photos.add(id);
             pending.removeAt(0);
           }
@@ -199,8 +209,27 @@ class Photo extends StatefulWidget {
   State<Photo> createState() => _PhotoState();
 }
 
+Ref photoDocument(String path) {
+  final parts = path.split('/');
+  if (parts.first == 'portfolio' && parts.length == 3) {
+    return doc('photoStore/${parts[1]}/portfolio/${parts[2]}');
+  }
+  if (parts.first == 'references' && parts.length == 4) {
+    return doc(
+      'photoStore/${parts[1]}/references/${parts[2]}/images/${parts[3]}',
+    );
+  }
+  throw ArgumentError('Invalid image path');
+}
+
+Future<Uint8List?> readPhoto(String path) async {
+  if (!usePhotoDocuments) return storage.ref(path).getData(8388608);
+  final image = await photoDocument(path).get();
+  return (image['image'] as Blob).bytes;
+}
+
 class _PhotoState extends State<Photo> {
-  late final bytes = storage.ref(widget.path).getData(8388608);
+  late final bytes = readPhoto(widget.path);
   @override
   Widget build(BuildContext context) => FutureBuilder<Uint8List?>(
     future: bytes,

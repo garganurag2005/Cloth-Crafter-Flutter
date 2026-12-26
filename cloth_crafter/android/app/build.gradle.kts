@@ -26,15 +26,23 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("online") {
+            storeFile = System.getenv("CC_STORE")?.let { file(it) }
+            storePassword = System.getenv("CC_PASSWORD")
+            keyAlias = "clothcrafter"
+            keyPassword = System.getenv("CC_PASSWORD")
+        }
+    }
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".online"
+            signingConfig = signingConfigs.getByName("online")
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }
-
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)

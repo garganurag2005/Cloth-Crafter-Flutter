@@ -23,7 +23,12 @@ String get me => auth.currentUser!.uid;
 Ref doc(String path) => db.doc(path);
 final session = StreamProvider((ref) => auth.authStateChanges());
 const plum = Color(0xff532244), ivory = Color(0xfffff9ef);
-const demo = bool.fromEnvironment('DEMO', defaultValue: true);
+const demo = bool.fromEnvironment(
+  'DEMO',
+  defaultValue: !bool.hasEnvironment('PROJECT_ID'),
+);
+const usePhotoDocuments = !demo && bool.fromEnvironment('PHOTO_DOCUMENTS');
+const cloudProject = String.fromEnvironment('PROJECT_ID');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,6 +37,17 @@ Future<void> main() async {
       'HOST',
       defaultValue: kIsWeb ? '127.0.0.1' : '10.0.2.2',
     );
+    if (!demo &&
+        (cloudProject.isEmpty ||
+            cloudProject.startsWith('demo-') ||
+            const String.fromEnvironment('APP_ID').isEmpty ||
+            const String.fromEnvironment('API_KEY').isEmpty ||
+            const String.fromEnvironment('SENDER_ID').isEmpty)) {
+      throw StateError('Missing live Firebase configuration');
+    }
+    if (demo && cloudProject.isNotEmpty) {
+      throw StateError('A live project cannot be used with demo mode');
+    }
     if (demo) configureLocalAuth(host);
     await Firebase.initializeApp(
       options: demo
@@ -172,9 +188,27 @@ class _ActionState extends State<ActionButton> {
                 await widget.run();
               } catch (e) {
                 if (context.mounted) {
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(SnackBar(content: Text('$e')));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        e is FirebaseAuthException
+                            ? switch (e.code) {
+                                'network-request-failed' =>
+                                  demo
+                                      ? 'Demo server unavailable. Install the online version for access without USB.'
+                                      : 'Check your internet connection and try again.',
+                                'invalid-credential' =>
+                                  'Check your email and password.',
+                                'email-already-in-use' =>
+                                  'This email is registered. Sign in instead.',
+                                _ =>
+                                  e.message ??
+                                      'Could not complete authentication.',
+                              }
+                            : '$e',
+                      ),
+                    ),
+                  );
                 }
               } finally {
                 if (mounted) {

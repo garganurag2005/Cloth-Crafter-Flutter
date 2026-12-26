@@ -1,0 +1,14 @@
+import 'dart:js_interop';
+
+@JS('__FIREBASE_DEFAULTS__')
+external set _defaults(JSObject settings);
+
+// Firebase Auth restores a browser session during initializeApp, before
+// FlutterFire's useAuthEmulator runs. Route that first request locally too.
+void configureLocalAuth(String host) {
+  _defaults =
+      {
+            'emulatorHosts': {'auth': '$host:9099'},
+          }.jsify()
+          as JSObject;
+}

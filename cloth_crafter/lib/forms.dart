@@ -157,15 +157,40 @@ class _EditorState extends State<Editor> {
   }
 }
 
-Widget gallery(String path, List photos) => SizedBox(
-  height: 200,
-  child: PageView(
-    children: [
-      for (final file in photos)
-        Photo('$path/$file', key: ValueKey('$path/$file')),
-    ],
-  ),
-);
+Widget gallery(String path, List photos) {
+  if (!path.startsWith('portfolio/')) {
+    return SizedBox(
+      height: 200,
+      child: PageView(
+        children: [
+          for (final file in photos)
+            Photo('$path/$file', key: ValueKey('$path/$file')),
+        ],
+      ),
+    );
+  }
+  return LayoutBuilder(
+    builder: (context, constraints) {
+      final columns = photos.length > 1 && constraints.maxWidth >= 580 ? 2 : 1;
+      final width = ((constraints.maxWidth - (columns - 1) * 4) / columns)
+          .clamp(0.0, 660.0)
+          .toDouble();
+      return Wrap(
+        spacing: 4,
+        runSpacing: 4,
+        alignment: WrapAlignment.center,
+        children: [
+          for (final file in photos)
+            SizedBox(
+              width: width,
+              height: width * 2 / 3,
+              child: Photo('$path/$file', key: ValueKey('$path/$file')),
+            ),
+        ],
+      );
+    },
+  );
+}
 
 class Photo extends StatefulWidget {
   final String path;

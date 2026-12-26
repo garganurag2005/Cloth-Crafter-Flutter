@@ -20,7 +20,7 @@ async function user(role){
  if(!(await read('accounts/'+uid)).exists())await write('accounts/'+uid,{role});
  const info={role,city:'Jaipur',name:{Customer:'Asha',Tailor:'Ravi',Boutique:'Iris Studio'}[role]};
  if(role==='Customer')await write('customers/'+uid,info);
- else await write('providers/'+uid,{...info,skills:'Embroidery',services:'Stitching, alterations',prices:'₹500–2000',experience:'5 years',available:true,photos:[]});
+ else await write('providers/'+uid,{...info,skills:'Embroidery',services:'Stitching, alterations',prices:'₹500–2000',experience:'5 years',available:true,photos:(await read('providers/'+uid)).data()?.photos??[]});
  return {uid,db,read,write,edit,file:p=>ref(storage,p)};
 }
 const denied=p=>assert.rejects(p,e=>['permission-denied','storage/unauthorized'].includes(e.code));
@@ -87,5 +87,6 @@ for(const hire of [true,false]){
  assert.equal((await t.read(a)).data().status,final);
  assert.equal((await getDocs(query(collection(b.db,'applications'),where('peer','==',b.uid),where('job','==',job)))).size,1);
 }
+await import('./photos.mjs');
 console.log('PASS hiring, duplicate prevention, chat and rejection');
 process.exit(0);

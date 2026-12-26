@@ -2,6 +2,12 @@
 
 Android marketplace built with Flutter, Riverpod, GoRouter and Firebase. Quotes use whole Indian rupees. No payments are taken. Roles are permanent per account.
 
+## Dress galleries and localhost
+
+The demo portfolios include four AI-generated sample fashion images. Ravi shows the emerald Anarkali and indigo dress. Iris Studio shows the rose lehenga and burgundy gown. Tap a photo to zoom. These are illustrative samples only.
+
+After starting the emulators and seeding demo users below, run `flutter run -d chrome --web-port=5000`. The web demo connects to the local Firebase emulators automatically. To restore just the sample photos to existing demo accounts, run `node tool/photos.mjs` after installing the tool dependencies.
+
 ## Local demo
 
 Use Flutter 3.35.7 (Dart 3.9), Android SDK 36, JDK 21, Node 22 and Firebase CLI 14.12.1. Start in the project directory.

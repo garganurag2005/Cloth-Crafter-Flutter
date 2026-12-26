@@ -1,4 +1,6 @@
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'emulator_stub.dart' if (dart.library.js_interop) 'emulator_web.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -26,6 +28,11 @@ const demo = bool.fromEnvironment('DEMO', defaultValue: true);
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
+    const host = String.fromEnvironment(
+      'HOST',
+      defaultValue: kIsWeb ? '127.0.0.1' : '10.0.2.2',
+    );
+    if (demo) configureLocalAuth(host);
     await Firebase.initializeApp(
       options: demo
           ? const FirebaseOptions(
@@ -45,7 +52,6 @@ Future<void> main() async {
     );
     db.settings = const Settings(persistenceEnabled: false);
     if (demo) {
-      const host = String.fromEnvironment('HOST', defaultValue: '10.0.2.2');
       db.useFirestoreEmulator(host, 8080, automaticHostMapping: false);
       await auth.useAuthEmulator(host, 9099, automaticHostMapping: false);
       await storage.useStorageEmulator(host, 9199, automaticHostMapping: false);

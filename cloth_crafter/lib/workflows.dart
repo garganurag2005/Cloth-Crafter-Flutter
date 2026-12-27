@@ -45,7 +45,13 @@ Future<void> advance(
   });
 });
 
-Widget jobs(BuildContext context, bool tailor) {
+Widget jobs(BuildContext context, bool tailor) => tailor
+    ? watch(
+        db.collection('applications').where('owner', isEqualTo: me).snapshots(),
+        (s) => jobCards(context, true, s.docs.map((a) => a.id).toSet()),
+      )
+    : jobCards(context, false, {});
+Widget jobCards(BuildContext context, bool tailor, Set<String> applied) {
   final all = db.collection('jobs');
   return Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -82,21 +88,14 @@ Widget jobs(BuildContext context, bool tailor) {
                 Text("${d['city']} • ${d['type']}"),
                 note("${d['skills']}\n${d['pay']}"),
                 if (tailor) ...[
-                  record(
-                    doc("providers/${d['peer']}"),
-                    (p) => TextButton(
-                      onPressed: () => open(context, ProviderView(d['peer'])),
-                      child: Text(p['name']),
-                    ),
+                  TextButton(
+                    onPressed: () => open(context, ProviderView(d['peer'])),
+                    child: const Text('View boutique'),
                   ),
-                  watch(
-                    db
-                        .collection('applications')
-                        .where('owner', isEqualTo: me)
-                        .snapshots(),
-                    (s) {
+                  Builder(
+                    builder: (context) {
                       final id = '${ref.id}_$me';
-                      if (s.docs.any((a) => a.id == id)) {
+                      if (applied.contains(id)) {
                         return TextButton(
                           onPressed: () =>
                               open(context, Thread(doc('applications/$id'))),
@@ -324,6 +323,7 @@ class Chat extends StatefulWidget {
 
 class _ChatState extends State<Chat> {
   final controller = TextEditingController();
+  final cooldown = Stopwatch();
   @override
   void dispose() {
     controller.dispose();
@@ -349,6 +349,7 @@ class _ChatState extends State<Chat> {
               ),
             ),
           ),
+          recent: true,
           empty: 'Start a conversation.',
         ),
         Row(
@@ -363,11 +364,31 @@ class _ChatState extends State<Chat> {
             ActionButton('Send', () async {
               final text = controller.text.trim();
               if (text.isEmpty) return;
-              await messages.add({
+              if (cooldown.isRunning && cooldown.elapsedMilliseconds < 1000) {
+                throw 'Wait one second before sending again.';
+              }
+              cooldown
+                ..reset()
+                ..start();
+              final message = messages.doc();
+              final batch = db.batch();
+              if (demo || const bool.fromEnvironment('CHAT_LIMIT')) {
+                batch.set(widget.ref.collection('senders').doc(me), {
+                  'time': FieldValue.serverTimestamp(),
+                  'message': message.id,
+                });
+              }
+              batch.set(message, {
                 'author': me,
                 'text': text,
                 'time': FieldValue.serverTimestamp(),
               });
+              try {
+                await batch.commit();
+              } on FirebaseException catch (e) {
+                if (e.code != 'permission-denied') rethrow;
+                throw 'Message blocked. Wait a second and try again.';
+              }
               if (mounted && controller.text.trim() == text) controller.clear();
             }),
           ],

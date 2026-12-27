@@ -1,5 +1,8 @@
-import 'dart:typed_data';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'dart:async';
+import 'package:flutter/services.dart';
+
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'emulator_stub.dart' if (dart.library.js_interop) 'emulator_web.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -142,7 +145,39 @@ Widget note(String text) => Padding(
   padding: const EdgeInsets.symmetric(vertical: 14),
   child: Text(text),
 );
-const loading = Center(child: CircularProgressIndicator());
+const loading = SemanticsLoader();
+
+class SemanticsLoader extends StatelessWidget {
+  const SemanticsLoader({super.key});
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Loading',
+    child: const Card(
+      color: Color(0xffefe4e6),
+      child: SizedBox(
+        height: 86,
+        child: Padding(
+          padding: EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              FractionallySizedBox(
+                widthFactor: .6,
+                child: ColoredBox(
+                  color: Color(0xffdfccd4),
+                  child: SizedBox(height: 14),
+                ),
+              ),
+              Spacer(),
+              LinearProgressIndicator(),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 Widget watch<T>(Stream<T> stream, Widget Function(T) build) => StreamBuilder<T>(
   stream: stream,
   builder: (_, s) => s.hasError
@@ -159,9 +194,11 @@ Widget listing(
   Query<Data> q,
   Widget Function(Ref, Data) tile, {
   String empty = 'Nothing here yet.',
-}) => watch(
-  q.snapshots(),
-  (s) => s.docs.isEmpty
+  bool recent = false,
+}) => Paged(
+  q,
+  recent: recent,
+  render: (s) => s.docs.isEmpty
       ? note(empty)
       : Column(children: [for (final d in s.docs) tile(d.reference, d.data())]),
 );
@@ -265,7 +302,10 @@ class Gate extends ConsumerWidget {
 
 Widget logout() => IconButton(
   tooltip: 'Sign out',
-  onPressed: () => auth.signOut(),
+  onPressed: () {
+    portfolioCache.clear();
+    auth.signOut();
+  },
   icon: const Icon(Icons.logout),
 );
 
@@ -364,4 +404,64 @@ class BrandPanel extends StatelessWidget {
       ],
     ),
   );
+}
+
+class Paged extends StatefulWidget {
+  final Query<Data> query;
+  final Widget Function(QuerySnapshot<Data>) render;
+  final bool recent;
+  const Paged(
+    this.query, {
+    required this.render,
+    this.recent = false,
+    super.key,
+  });
+  @override
+  State<Paged> createState() => _PagedState();
+}
+
+class _PagedState extends State<Paged> {
+  int count = 16;
+  late Stream<QuerySnapshot<Data>> stream;
+  void bind() {
+    stream =
+        (widget.recent
+                ? widget.query.limitToLast(count)
+                : widget.query.limit(count))
+            .snapshots();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    bind();
+  }
+
+  @override
+  void didUpdateWidget(Paged old) {
+    super.didUpdateWidget(old);
+    if (old.query != widget.query || old.recent != widget.recent) {
+      count = 16;
+      bind();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => watch(stream, (s) {
+    final more = TextButton(
+      onPressed: () => setState(() {
+        count += 16;
+        bind();
+      }),
+      child: Text(widget.recent ? 'Earlier messages' : 'Load more'),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.recent && s.size == count) more,
+        widget.render(s),
+        if (!widget.recent && s.size == count) more,
+      ],
+    );
+  });
 }

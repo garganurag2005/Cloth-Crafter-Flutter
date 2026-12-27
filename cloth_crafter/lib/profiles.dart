@@ -137,6 +137,13 @@ class Discover extends StatefulWidget {
 class _DiscoverState extends State<Discover> {
   final filters = {'city': '', 'services': '', 'skills': ''};
   String type = 'All';
+  Timer? timer;
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => Column(
     children: [
@@ -164,57 +171,69 @@ class _DiscoverState extends State<Discover> {
               labelText: e.value,
               prefixIcon: const Icon(Icons.search),
             ),
-            onChanged: (s) =>
-                setState(() => filters[e.key] = s.trim().toLowerCase()),
+            onChanged: (s) {
+              filters[e.key] = s.trim().toLowerCase();
+              timer?.cancel();
+              timer = Timer(const Duration(milliseconds: 320), () {
+                setState(() {});
+              });
+            },
           ),
         ),
-      watch(db.collection('providers').snapshots(), (snap) {
-        final matches = snap.docs.where(
-          (p) =>
-              (type == 'All' || p['role'] == type) &&
-              filters.entries.every(
-                (e) => p[e.key].toString().toLowerCase().contains(e.value),
-              ),
-        );
-        return matches.isEmpty
-            ? note('No matching providers. Try a broader search.')
-            : Column(
-                children: [
-                  for (final p in matches)
-                    Card(
-                      clipBehavior: Clip.antiAlias,
-                      child: Column(
-                        children: [
-                          if (p['photos'].isNotEmpty)
-                            gallery('portfolio/${p.id}', p['photos'])
-                          else
-                            const SizedBox(
-                              height: 92,
-                              child: Center(
-                                child: Icon(
-                                  Icons.checkroom,
-                                  size: 48,
-                                  color: plum,
+      Paged(
+        type == 'All'
+            ? db.collection('providers')
+            : db.collection('providers').where('role', isEqualTo: type),
+        render: (snap) {
+          final matches = snap.docs.where(
+            (p) =>
+                (type == 'All' || p['role'] == type) &&
+                filters.entries.every(
+                  (e) => p[e.key].toString().toLowerCase().contains(e.value),
+                ),
+          );
+          return matches.isEmpty
+              ? note(
+                  'No matches in the loaded results. Try more results or broaden your search.',
+                )
+              : Column(
+                  children: [
+                    for (final p in matches)
+                      Card(
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          children: [
+                            if (p['photos'].isNotEmpty)
+                              gallery('portfolio/${p.id}', [p['photos'].first])
+                            else
+                              const SizedBox(
+                                height: 92,
+                                child: Center(
+                                  child: Icon(
+                                    Icons.checkroom,
+                                    size: 48,
+                                    color: plum,
+                                  ),
                                 ),
                               ),
+                            ListTile(
+                              title: Text(p['name']),
+                              subtitle: Text(
+                                "${p['role']} • ${p['city']}\n${p['services']}\n${p['prices']}",
+                              ),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => open(
+                                context,
+                                ProviderView(p.id, customer: widget.customer),
+                              ),
                             ),
-                          ListTile(
-                            title: Text(p['name']),
-                            subtitle: Text(
-                              "${p['role']} • ${p['city']}\n${p['services']}\n${p['prices']}",
-                            ),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => open(
-                              context,
-                              ProviderView(p.id, customer: widget.customer),
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                ],
-              );
-      }),
+                  ],
+                );
+        },
+      ),
     ],
   );
 }

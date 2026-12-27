@@ -135,7 +135,9 @@ class _EditorState extends State<Editor> {
         if (widget.photoPath != null) {
           while (pending.isNotEmpty) {
             final file = pending.first;
-            final bytes = await file.readAsBytes();
+            final original = await file.readAsBytes();
+            if (original.isEmpty) throw 'Invalid image';
+            final bytes = await optimize(original);
             if (bytes.length >= 8388608) throw 'Use an image smaller than 8 MB';
             final id = db.collection('ids').doc().id;
             final type = bytes.first == 137
@@ -179,27 +181,57 @@ Widget gallery(String path, List photos) {
       ),
     );
   }
-  return LayoutBuilder(
-    builder: (context, constraints) {
-      final columns = photos.length > 1 && constraints.maxWidth >= 580 ? 2 : 1;
-      final width = ((constraints.maxWidth - (columns - 1) * 4) / columns)
-          .clamp(0.0, 660.0)
-          .toDouble();
-      return Wrap(
-        spacing: 4,
-        runSpacing: 4,
-        alignment: WrapAlignment.center,
-        children: [
-          for (final file in photos)
-            SizedBox(
-              width: width,
-              height: width * 2 / 3,
-              child: Photo('$path/$file', key: ValueKey('$path/$file')),
-            ),
-        ],
-      );
-    },
+  return Column(
+    children: [
+      AspectRatio(
+        aspectRatio: 1.5,
+        child: PageView.builder(
+          itemCount: photos.length,
+          itemBuilder: (_, i) =>
+              Photo('$path/${photos[i]}', key: ValueKey('$path/${photos[i]}')),
+        ),
+      ),
+      if (photos.length > 1)
+        Text('Swipe to browse all ${photos.length} photos'),
+    ],
   );
+}
+
+Future<Uint8List> optimize(Uint8List original) async {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+    return original;
+  }
+  try {
+    final result = await const MethodChannel(
+      'cloth/photos',
+    ).invokeMethod<Uint8List>('webp', original);
+    if (result != null &&
+        result.isNotEmpty &&
+        result.length < original.length) {
+      return result;
+    }
+  } on PlatformException {
+    return original;
+  }
+  return original;
+}
+
+final portfolioCache = <String, Future<Uint8List?>>{};
+Future<Uint8List?> cachedPhoto(String path) async {
+  if (!path.startsWith('portfolio/') || !usePhotoDocuments) {
+    return readPhoto(path);
+  }
+  final pending = portfolioCache.remove(path) ?? readPhoto(path);
+  portfolioCache[path] = pending;
+  if (portfolioCache.length > 12) {
+    portfolioCache.remove(portfolioCache.keys.first);
+  }
+  try {
+    return await pending;
+  } catch (_) {
+    if (identical(portfolioCache[path], pending)) portfolioCache.remove(path);
+    rethrow;
+  }
 }
 
 class Photo extends StatefulWidget {
@@ -229,7 +261,7 @@ Future<Uint8List?> readPhoto(String path) async {
 }
 
 class _PhotoState extends State<Photo> {
-  late final bytes = readPhoto(widget.path);
+  late final bytes = cachedPhoto(widget.path);
   @override
   Widget build(BuildContext context) => FutureBuilder<Uint8List?>(
     future: bytes,
@@ -246,6 +278,7 @@ class _PhotoState extends State<Photo> {
             ),
             child: Image.memory(
               s.data!,
+              cacheWidth: 720,
               fit: BoxFit.cover,
               errorBuilder: (_, e, st) => note('Invalid image'),
             ),

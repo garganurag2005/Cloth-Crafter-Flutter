@@ -14,14 +14,14 @@ Use Flutter 3.35.7 (Dart 3.9), Android SDK 36, JDK 21, Node 22 and Firebase CLI 
 
 ```sh
 flutter pub get
-npx --yes firebase-tools@14.12.1 emulators:start --only auth,firestore,storage --project demo-cloth
+npx --yes firebase-tools@14.12.1 emulators:start --config firebase.demo.json --only auth,firestore,storage --project demo-cloth
 ```
 
 Keep that terminal open. In another terminal run the demo smoke test to create three accounts, exercise the rules and seed sample orders and applications.
 
 ```sh
 npm --prefix tool install
-npm --prefix tool run demo
+node tool/demo.throttled.mjs
 flutter run
 ```
 
@@ -31,7 +31,7 @@ The supplied debug APK targets the Android emulator at `10.0.2.2`. It requires t
 
 ## Windows workspace
 
-For this laptop, open PowerShell in the outputs folder and run `. .\LocalTools.ps1` to load the local SDKs and enter the project. Use `firebase emulators:start --only auth,firestore,storage --project demo-cloth` if the services aren't already running. To seed the demo with the installed tools run `node ..\..\work\demo.mjs`.
+For this laptop, open PowerShell in the outputs folder and run `. .\LocalTools.ps1` to load the local SDKs and enter the project. Use `firebase emulators:start --config firebase.demo.json --only auth,firestore,storage --project demo-cloth` if the services aren't already running. To seed the demo with the installed tools run `node tool/demo.throttled.mjs`.
 
 Flutter 3.35.7 can misread spaces in Windows paths on repeated builds. Extract the source ZIP to a path without spaces or use this workaround from the project folder with an unused drive letter.
 
@@ -85,6 +85,14 @@ Find a successful build at `build/app/outputs/flutter-apk/app-debug.apk`. For li
 - `lib/profiles.dart` contains dashboards, search and profile screens.
 - `lib/forms.dart` handles data entry and authenticated image uploads.
 - `lib/workflows.dart` contains orders, hiring, chat and reviews.
-- `tool/demo.mjs` tests the Firebase backend directly with the client SDK. It does not drive Android screens.
+- `tool/demo.throttled.mjs` tests the Firebase backend directly with the client SDK. It does not drive Android screens.
 
 Public provider listings and reviews are visible to signed-in users. Customer details stay private. Orders, references, applications and chat are participant-only. Removing a portfolio item unlists it. Storage objects are immutable and require administrative cleanup if abandoned.
+
+## Version 1.2.0
+
+Discovery searches loaded results with a 320 ms delay. Load more expands the live window by 16 documents. Chat starts with the latest 16. Android attempts WebP on a background worker and keeps the smaller file. Online portfolio photos have a 12-entry memory cache cleared on logout. Private references bypass that cache.
+
+For the local emulator use firebase.demo.json and tool/demo.throttled.mjs together. They test a one-second per-sender cooldown on each conversation. The live APK enforces a UI cooldown. Live rules remain compatible with older clients. The alternate rules require all clients to use --dart-define=CHAT_LIMIT=true first. Never deploy the alternate rules while older clients still need to send messages.
+
+For a local web preview run flutter build web --no-web-resources-cdn and node tool/serve.mjs with Node 22. The preview caches the build in memory and serves Brotli to compatible browsers. After a successful rebuild run New-Item build/web/.ready -ItemType File -Force in PowerShell. Missing or empty entry files keep the previous preview in memory until restart. This check does not detect runtime errors or roll back Android installations.

@@ -65,21 +65,24 @@ Widget jobCards(BuildContext context, bool tailor, Set<String> applied) {
       if (!tailor)
         FilledButton.icon(
           icon: const Icon(Icons.add),
-          onPressed: () => open(
-            context,
-            Editor(
-              'New job',
-              {
-                'title': 'Job title',
-                'skills': 'Required skills',
-                'city': 'Location',
-                'pay': 'Pay range and period',
-                'type': 'Work type',
-              },
-              (d) => all.add({...d, 'peer': me}),
-              submit: 'Publish job',
-            ),
-          ),
+          onPressed: () {
+            final job = all.doc();
+            open(
+              context,
+              Editor(
+                'New job',
+                {
+                  'title': 'Job title',
+                  'skills': 'Required skills',
+                  'city': 'Location',
+                  'pay': 'Pay range and period',
+                  'type': 'Work type',
+                },
+                (d) => job.set({...d, 'peer': me}),
+                submit: 'Publish job',
+              ),
+            );
+          },
           label: const Text('Post a job'),
         ),
       listing(
@@ -145,35 +148,69 @@ Widget threads(BuildContext c, String kind, bool owner, {String? job}) {
       .collection(kind)
       .where(owner ? 'owner' : 'peer', isEqualTo: me);
   if (job != null) query = query.where('job', isEqualTo: job);
-  return listing(
-    query,
-    (ref, d) => Card(
-      child: ListTile(
-        contentPadding: const EdgeInsets.all(12),
-        leading: CircleAvatar(
-          child: Icon(apps ? Icons.work_outline : Icons.checkroom),
-        ),
-        title: Text(d['title']),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (apps)
-              record(
-                doc("providers/${d[owner ? 'peer' : 'owner']}"),
-                (p) => Text(p['name']),
-              )
-            else
-              Text(d[owner ? 'provider' : 'name']),
-            Chip(label: Text(d['status'])),
-          ],
-        ),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => open(c, Thread(ref)),
+  Widget tile(Ref ref, Data d, Map<String, String> names) => Card(
+    child: ListTile(
+      contentPadding: const EdgeInsets.all(12),
+      leading: CircleAvatar(
+        child: Icon(apps ? Icons.work_outline : Icons.checkroom),
       ),
+      title: Text(d['title']),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (apps)
+            Text(
+              names[d[owner ? 'peer' : 'owner']] ?? 'Profile unavailable',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            )
+          else
+            Text(d[owner ? 'provider' : 'name']),
+          Chip(label: Text(d['status'])),
+        ],
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => open(c, Thread(ref)),
     ),
-    empty: apps
-        ? 'No applications yet.'
-        : 'New requests and quotes will appear here.',
+  );
+  return Paged(
+    query,
+    render: (s) {
+      if (s.docs.isEmpty) {
+        return note(
+          apps
+              ? 'No applications yet.'
+              : 'New requests and quotes will appear here.',
+        );
+      }
+      Widget group(List<QueryDocumentSnapshot<Data>> rows) {
+        Widget cards(Map<String, String> names) => Column(
+          children: [
+            for (final row in rows) tile(row.reference, row.data(), names),
+          ],
+        );
+        if (!apps) return cards({});
+        final ids = rows
+            .map((r) => r[owner ? 'peer' : 'owner'] as String)
+            .toSet()
+            .toList();
+        return watch(
+          db
+              .collection('providers')
+              .where(FieldPath.documentId, whereIn: ids)
+              .snapshots(),
+          (profiles) =>
+              cards({for (final p in profiles.docs) p.id: p['name'] as String}),
+        );
+      }
+
+      return Column(
+        children: [
+          for (int i = 0; i < s.size; i += 16)
+            group(s.docs.skip(i).take(16).toList()),
+        ],
+      );
+    },
   );
 }
 
@@ -332,6 +369,8 @@ class Chat extends StatefulWidget {
 
 class _ChatState extends State<Chat> {
   final controller = TextEditingController();
+  Ref? retryMessage;
+  String? retryText;
   final cooldown = Stopwatch();
   @override
   void dispose() {
@@ -354,7 +393,17 @@ class _ChatState extends State<Chat> {
               color: m['author'] == me ? const Color(0xffefdce8) : Colors.white,
               child: Padding(
                 padding: const EdgeInsets.all(14),
-                child: Text(m['text']),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(m['text']),
+                    if (m['author'] == me)
+                      Text(
+                        m['_pending'] == true ? 'Sending…' : 'Sent',
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -379,7 +428,11 @@ class _ChatState extends State<Chat> {
               cooldown
                 ..reset()
                 ..start();
-              final message = messages.doc();
+              final message = retryText == text && retryMessage != null
+                  ? retryMessage!
+                  : messages.doc();
+              retryText = text;
+              retryMessage = message;
               final batch = db.batch();
               if (demo || const bool.fromEnvironment('CHAT_LIMIT')) {
                 batch.set(widget.ref.collection('senders').doc(me), {
@@ -393,9 +446,24 @@ class _ChatState extends State<Chat> {
                 'time': FieldValue.serverTimestamp(),
               });
               try {
-                await batch.commit();
+                await batch.commit().timeout(const Duration(seconds: 25));
+                retryMessage = null;
+                retryText = null;
               } on FirebaseException catch (e) {
                 if (e.code != 'permission-denied') rethrow;
+                final existing = await message
+                    .get(const GetOptions(source: Source.server))
+                    .timeout(const Duration(seconds: 10));
+                if (existing.exists &&
+                    existing.data()?['author'] == me &&
+                    existing.data()?['text'] == text) {
+                  retryMessage = null;
+                  retryText = null;
+                  if (mounted && controller.text.trim() == text) {
+                    controller.clear();
+                  }
+                  return;
+                }
                 throw 'Message blocked. Wait a second and try again.';
               }
               if (mounted && controller.text.trim() == text) controller.clear();

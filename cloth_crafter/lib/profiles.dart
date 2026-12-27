@@ -69,58 +69,67 @@ class _HomeState extends State<Home> {
         ],
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(
-              '${widget.role.toUpperCase()}   /   ${widget.profile['name']}',
-            ),
-            heading(switch (tab) {
-              'Discover' => 'Find your maker',
-              'Jobs' => tailor ? 'Find tailor work' : 'Your openings',
-              'Applications' =>
-                tailor ? 'Your applications' : 'Review applicants',
-              _ => customer ? 'Your orders' : 'Your workroom',
-            }),
-            if (tab == 'Orders')
-              watch(
-                db
-                    .collection('orders')
-                    .where(customer ? 'owner' : 'peer', isEqualTo: me)
-                    .snapshots(),
-                (s) {
-                  final count = s.docs
-                      .where((d) => options(d['status'], customer).isNotEmpty)
-                      .length;
-                  return BrandPanel(
-                    title: count == 0
-                        ? 'All caught up'
-                        : '$count awaiting your action',
-                    subtitle: customer
-                        ? 'Review quotes and follow each garment through delivery.'
-                        : 'Send estimates and keep customers updated as you work.',
-                    icon: Icons.assignment_outlined,
-                  );
-                },
-              ),
-            if (customer && tab == 'Orders')
-              TextButton(
-                onPressed: () => setState(() => index = 0),
-                child: const Text('Request a new outfit'),
-              ),
-            if (!customer && tab == 'Orders')
-              OutlinedButton.icon(
-                onPressed: () => setState(() => index = 1),
-                icon: const Icon(Icons.work_outline),
-                label: Text(
-                  tailor ? 'Explore boutique jobs' : 'Post or manage jobs',
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Text(
+                  '${widget.role.toUpperCase()}   /   ${widget.profile['name']}',
                 ),
-              ),
-            if (tab == 'Discover') Discover(widget.profile['name']),
-            if (tab == 'Orders') threads(context, 'orders', customer),
-            if (tab == 'Applications') threads(context, 'applications', tailor),
-            if (tab == 'Jobs') jobs(context, tailor),
-          ],
+                if (!customer && tab == 'Orders') const DressShelf(null),
+                heading(switch (tab) {
+                  'Discover' => 'Find your maker',
+                  'Jobs' => tailor ? 'Find tailor work' : 'Your openings',
+                  'Applications' =>
+                    tailor ? 'Your applications' : 'Review applicants',
+                  _ => customer ? 'Your orders' : 'Your workroom',
+                }),
+                if (tab == 'Orders')
+                  watch(
+                    db
+                        .collection('orders')
+                        .where(customer ? 'owner' : 'peer', isEqualTo: me)
+                        .snapshots(),
+                    (s) {
+                      final count = s.docs
+                          .where(
+                            (d) => options(d['status'], customer).isNotEmpty,
+                          )
+                          .length;
+                      return BrandPanel(
+                        title: count == 0
+                            ? 'All caught up'
+                            : '$count awaiting your action',
+                        subtitle: customer
+                            ? 'Review quotes and follow each garment through delivery.'
+                            : 'Send estimates and keep customers updated as you work.',
+                        icon: Icons.assignment_outlined,
+                      );
+                    },
+                  ),
+                if (customer && tab == 'Orders')
+                  TextButton(
+                    onPressed: () => setState(() => index = 0),
+                    child: const Text('Request a new outfit'),
+                  ),
+                if (!customer && tab == 'Orders')
+                  OutlinedButton.icon(
+                    onPressed: () => setState(() => index = 1),
+                    icon: const Icon(Icons.work_outline),
+                    label: Text(
+                      tailor ? 'Explore boutique jobs' : 'Post or manage jobs',
+                    ),
+                  ),
+                if (tab == 'Discover') Discover(widget.profile['name']),
+                if (tab == 'Orders') threads(context, 'orders', customer),
+                if (tab == 'Applications')
+                  threads(context, 'applications', tailor),
+                if (tab == 'Jobs') jobs(context, tailor),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -178,19 +187,30 @@ class _DiscoverState extends State<Discover> {
       }.entries)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: TextField(
-            decoration: InputDecoration(
-              labelText: e.value,
-              prefixIcon: const Icon(Icons.search),
-            ),
-            onChanged: (s) {
-              filters[e.key] = s.trim().toLowerCase();
-              timer?.cancel();
-              timer = Timer(const Duration(milliseconds: 320), () {
-                setState(() {});
-              });
-            },
-          ),
+          child: e.key == 'city'
+              ? CityField(
+                  initial: filters['city']!,
+                  changed: (s) {
+                    filters['city'] = s.trim().toLowerCase();
+                    timer?.cancel();
+                    timer = Timer(const Duration(milliseconds: 320), () {
+                      if (mounted) setState(() {});
+                    });
+                  },
+                )
+              : TextField(
+                  decoration: InputDecoration(
+                    labelText: e.value,
+                    prefixIcon: const Icon(Icons.search),
+                  ),
+                  onChanged: (s) {
+                    filters[e.key] = s.trim().toLowerCase();
+                    timer?.cancel();
+                    timer = Timer(const Duration(milliseconds: 320), () {
+                      setState(() {});
+                    });
+                  },
+                ),
         ),
       Paged(
         type == 'All'

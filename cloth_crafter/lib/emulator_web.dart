@@ -12,3 +12,11 @@ void configureLocalAuth(String host) {
           }.jsify()
           as JSObject;
 }
+
+@JS('localStorage.getItem')
+external JSString? _getItem(JSString key);
+@JS('localStorage.setItem')
+external void _setItem(JSString key, JSString value);
+bool readPhotoBlock() => _getItem('cloth.photoBlocked'.toJS)?.toDart == 'yes';
+void storePhotoBlock(bool value) =>
+    _setItem('cloth.photoBlocked'.toJS, (value ? 'yes' : 'no').toJS);

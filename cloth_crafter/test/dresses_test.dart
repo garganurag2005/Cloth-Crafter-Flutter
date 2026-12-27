@@ -49,4 +49,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(selection, dresses.first);
   });
+  testWidgets('provider sees photo samples before completing profile', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Editor(
+          'Your profile',
+          const {'name': 'Full name'},
+          (data) async {},
+          initial: const {'role': 'Tailor'},
+          onboarding: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Emerald Anarkali').hitTestable(), findsOneWidget);
+    expect(find.text('Indigo dress').hitTestable(), findsOneWidget);
+    expect(find.byType(TextFormField), findsOneWidget);
+  });
 }

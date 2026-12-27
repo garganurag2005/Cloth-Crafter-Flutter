@@ -17,6 +17,7 @@ part 'profiles.dart';
 part 'dresses.dart';
 part 'workflows.dart';
 part 'forms.dart';
+part 'city.dart';
 
 typedef Data = Map<String, dynamic>;
 typedef Ref = DocumentReference<Data>;
@@ -76,6 +77,7 @@ Future<void> main() async {
       await auth.useAuthEmulator(host, 9099, automaticHostMapping: false);
       await storage.useStorageEmulator(host, 9199, automaticHostMapping: false);
     }
+    await photoConsent.init();
     runApp(const ProviderScope(child: Crafter()));
   } catch (e) {
     runApp(
@@ -89,7 +91,19 @@ Future<void> main() async {
 final router = GoRouter(
   routes: [
     GoRoute(path: '/', builder: (_, s) => const Gate()),
-    GoRoute(path: '/view', builder: (_, s) => s.extra as Widget),
+    GoRoute(
+      path: '/view',
+      pageBuilder: (_, s) => CustomTransitionPage<void>(
+        key: s.pageKey,
+        child: s.extra as Widget,
+        transitionDuration: const Duration(milliseconds: 200),
+        reverseTransitionDuration: const Duration(milliseconds: 160),
+        transitionsBuilder: (c, a, b, child) =>
+            MediaQuery.disableAnimationsOf(c)
+            ? child
+            : FadeTransition(opacity: a, child: child),
+      ),
+    ),
   ],
 );
 void open(BuildContext c, Widget w) => c.push('/view', extra: w);
@@ -139,7 +153,12 @@ Widget page(String title, List<Widget> items, {List<Widget>? actions}) =>
     Scaffold(
       appBar: AppBar(title: Text(title), actions: actions),
       body: SafeArea(
-        child: ListView(padding: const EdgeInsets.all(18), children: items),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 780),
+            child: ListView(padding: const EdgeInsets.all(18), children: items),
+          ),
+        ),
       ),
     );
 Widget note(String text) => Padding(
@@ -201,7 +220,17 @@ Widget listing(
   recent: recent,
   render: (s) => s.docs.isEmpty
       ? note(empty)
-      : Column(children: [for (final d in s.docs) tile(d.reference, d.data())]),
+      : Column(
+          children: [
+            for (final d in s.docs)
+              tile(
+                d.reference,
+                recent
+                    ? {...d.data(), '_pending': d.metadata.hasPendingWrites}
+                    : d.data(),
+              ),
+          ],
+        ),
 );
 
 class ActionButton extends StatefulWidget {
@@ -243,6 +272,10 @@ class _ActionState extends State<ActionButton> {
                                   e.message ??
                                       'Could not complete authentication.',
                               }
+                            : e is TimeoutException
+                            ? 'Request timed out. Check your connection and status before retrying.'
+                            : e is FirebaseException
+                            ? 'Could not complete request (${e.code}).'
                             : '$e',
                       ),
                     ),
@@ -274,6 +307,7 @@ class Gate extends ConsumerWidget {
               return watch(doc('accounts/${user.uid}').snapshots(), (a) {
                 if (!a.exists) {
                   return page('Choose your role', [
+                    const DressShelf(null),
                     heading('How will you use Cloth Crafter?'),
                     note('This choice is permanent for this account.'),
                     for (final role in ['Customer', 'Tailor', 'Boutique'])
@@ -305,6 +339,7 @@ Widget logout() => IconButton(
   tooltip: 'Sign out',
   onPressed: () {
     portfolioCache.clear();
+    photoConsent.resetSession();
     auth.signOut();
   },
   icon: const Icon(Icons.logout),
@@ -340,18 +375,20 @@ class _LoginState extends State<Login> {
     ),
     ActionButton(create ? 'Sign up' : 'Sign in', () async {
       if (create) {
-        await auth.createUserWithEmailAndPassword(
-          email: email,
-          password: password,
-        );
+        await auth
+            .createUserWithEmailAndPassword(email: email, password: password)
+            .timeout(const Duration(seconds: 30));
       } else {
-        await auth.signInWithEmailAndPassword(email: email, password: password);
+        await auth
+            .signInWithEmailAndPassword(email: email, password: password)
+            .timeout(const Duration(seconds: 30));
       }
     }),
     TextButton(
       onPressed: () => setState(() => create = !create),
       child: Text(create ? 'Use existing account' : 'Create an account'),
     ),
+    const DressShelf(null),
     if (demo) note('Local demo • Firebase emulators'),
   ]);
 }
@@ -429,7 +466,7 @@ class _PagedState extends State<Paged> {
         (widget.recent
                 ? widget.query.limitToLast(count)
                 : widget.query.limit(count))
-            .snapshots();
+            .snapshots(includeMetadataChanges: widget.recent);
   }
 
   @override

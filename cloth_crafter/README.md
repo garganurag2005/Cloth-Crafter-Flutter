@@ -100,3 +100,11 @@ For a local web preview run flutter build web --no-web-resources-cdn and node to
 ## Dress inspiration in 1.2.1
 
 From a customer account open Discover and tap a photo. Pinch to zoom. Each illustrated design includes occasion, fabric suggestions, styling, care, measurements and example stitching estimates in INR. Select Use this design, choose an available maker and request the outfit. Enter measurements with units and the preferred date before submitting. Keep the sample code at the start of the instructions so both participants on 1.2.1 can see the image. The four bundled images work without a separate photo download. The maker confirms the actual quote and delivery date.
+
+## Android city detection (1.5.0)
+
+New profile setup offers to find the city. Existing profiles, job creation and customer search have a Use my location button. Continue requests approximate foreground location when Android has not granted it yet. The Android geocoder resolves a city or district. Verify the result before saving. Coordinates are not written to Firebase. Only the city text is submitted when the form is saved. Provider and job cities are visible to signed-in users. Manual entry is available on every platform. Web uses manual entry.
+
+## Photo consent (1.5.2)
+
+Add photo asks before opening the system picker. Allow only while using this app lasts until the app goes into the background or signs out. Opening the system picker itself does not reset it. Ask every time prompts again on the next selection. Don't allow blocks new selections until Change photo permission is used. This is an app preference, not access to the entire gallery.

@@ -4,6 +4,52 @@ String day(dynamic value) => value is Timestamp
     ? value.toDate().toLocal().toString().substring(0, 10)
     : 'Choose date';
 
+final photoConsent = PhotoConsent();
+
+class PhotoConsent extends ValueNotifier<String> with WidgetsBindingObserver {
+  PhotoConsent() : super('ask');
+  static const channel = MethodChannel('cloth/photoConsent');
+  bool picking = false;
+  Future<void> init() async {
+    WidgetsBinding.instance.addObserver(this);
+    try {
+      final blocked = kIsWeb
+          ? readPhotoBlock()
+          : await channel.invokeMethod<bool>('blocked');
+      if (blocked == true) value = 'deny';
+    } catch (_) {
+      value = 'ask';
+    }
+  }
+
+  Future<void> choose(String mode) async {
+    value = mode;
+    try {
+      if (kIsWeb) {
+        storePhotoBlock(mode == 'deny');
+      } else {
+        await channel.invokeMethod<void>('setBlocked', mode == 'deny');
+      }
+    } catch (_) {
+      /* Keep the current session choice if storage is unavailable. */
+    }
+  }
+
+  void resetSession() {
+    if (value == 'active') value = 'ask';
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!picking &&
+        (state == AppLifecycleState.hidden ||
+            state == AppLifecycleState.paused ||
+            state == AppLifecycleState.detached)) {
+      resetSession();
+    }
+  }
+}
+
 class Editor extends StatefulWidget {
   final String title, submit;
   final Map<String, String> fields;
@@ -30,10 +76,57 @@ class _EditorState extends State<Editor> {
   late final Data values = {...widget.initial};
   late final photos = List<String>.from(values['photos'] ?? []);
   final pending = <XFile>[];
+  Future<bool> approvePhoto({bool settings = false}) async {
+    if (!settings && photoConsent.value != 'ask') {
+      return photoConsent.value == 'active';
+    }
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        icon: const Icon(Icons.photo_library_outlined),
+        title: const Text('Choose photos?'),
+        content: Text(
+          'Cloth Crafter can only read pictures you select. ${widget.photoPath!.startsWith("portfolio/") ? "Your saved portfolio is visible to signed-in users." : "Your references are shared with the maker for this order."}',
+        ),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: () => Navigator.pop(c, 'active'),
+              child: const Text(
+                'Allow only while using this app',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: () => Navigator.pop(c, 'ask'),
+              child: const Text('Ask every time'),
+            ),
+          ),
+          SizedBox(
+            width: double.infinity,
+            child: TextButton(
+              onPressed: () => Navigator.pop(c, 'deny'),
+              child: const Text("Don't allow"),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null) return false;
+    await photoConsent.choose(choice);
+    return !settings && choice != 'deny';
+  }
+
   @override
   Widget build(BuildContext context) {
     final date = widget.dateKey;
     return page(widget.title, [
+      if (widget.initial.containsKey('role')) const DressShelf(null),
       heading(widget.title),
       for (final d in dresses)
         if (widget.initial["notes"].toString().startsWith("[CC-${d.code}]"))
@@ -43,20 +136,27 @@ class _EditorState extends State<Editor> {
       for (final entry in widget.fields.entries)
         Padding(
           padding: const EdgeInsets.only(bottom: 14),
-          child: TextFormField(
-            initialValue: values[entry.key]?.toString(),
-            maxLines: entry.key == 'amount' ? 1 : 3,
-            minLines: 1,
-            maxLength: 2000,
-            decoration: InputDecoration(
-              labelText: entry.value,
-              counterText: '',
-            ),
-            keyboardType: entry.key == 'amount'
-                ? TextInputType.number
-                : TextInputType.multiline,
-            onChanged: (v) => values[entry.key] = v.trim(),
-          ),
+          child: entry.key == 'city'
+              ? CityField(
+                  label: entry.value,
+                  initial: values['city']?.toString() ?? '',
+                  suggest: widget.onboarding,
+                  changed: (city) => values['city'] = city,
+                )
+              : TextFormField(
+                  initialValue: values[entry.key]?.toString(),
+                  maxLines: entry.key == 'amount' ? 1 : 3,
+                  minLines: 1,
+                  maxLength: 2000,
+                  decoration: InputDecoration(
+                    labelText: entry.value,
+                    counterText: '',
+                  ),
+                  keyboardType: entry.key == 'amount'
+                      ? TextInputType.number
+                      : TextInputType.multiline,
+                  onChanged: (v) => values[entry.key] = v.trim(),
+                ),
         ),
       if (values.containsKey('service'))
         DropdownButtonFormField<String>(
@@ -112,16 +212,41 @@ class _EditorState extends State<Editor> {
               ),
           ],
         ),
-        if (photos.length + pending.length < 8)
-          ActionButton('Add photo', () async {
-            final file = await ImagePicker().pickImage(
-              source: ImageSource.gallery,
-              maxWidth: usePhotoDocuments ? 1280 : 1600,
-              maxHeight: usePhotoDocuments ? 1280 : null,
-              imageQuality: usePhotoDocuments ? 74 : 85,
-            );
-            if (file != null && mounted) setState(() => pending.add(file));
-          }),
+        ValueListenableBuilder<String>(
+          valueListenable: photoConsent,
+          builder: (_, mode, child) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (mode == 'deny')
+                const Text(
+                  'Photo access is off. Change photo permission to add a picture.',
+                ),
+              if (mode != 'deny' && photos.length + pending.length < 8)
+                ActionButton('Add photo', () async {
+                  if (!await approvePhoto() || !mounted) return;
+                  photoConsent.picking = true;
+                  try {
+                    final file = await ImagePicker().pickImage(
+                      source: ImageSource.gallery,
+                      maxWidth: usePhotoDocuments ? 1280 : 1600,
+                      maxHeight: usePhotoDocuments ? 1280 : null,
+                      imageQuality: usePhotoDocuments ? 74 : 85,
+                    );
+                    if (file != null && mounted) {
+                      setState(() => pending.add(file));
+                    }
+                  } finally {
+                    photoConsent.picking = false;
+                  }
+                }),
+              TextButton.icon(
+                onPressed: () => approvePhoto(settings: true),
+                icon: const Icon(Icons.lock_outline),
+                label: const Text('Change photo permission'),
+              ),
+            ],
+          ),
+        ),
       ],
       ActionButton(widget.submit, () async {
         for (final e in widget.fields.entries) {
@@ -259,19 +384,59 @@ Ref photoDocument(String path) {
   throw ArgumentError('Invalid image path');
 }
 
-Future<Uint8List?> readPhoto(String path) async {
+final photoGuard = ReadGuard();
+
+class ReadGuard {
+  int failures = 0;
+  DateTime? resume;
+  Future<T> run<T>(Future<T> Function() operation) async {
+    if (resume?.isAfter(DateTime.now()) ?? false) {
+      throw TimeoutException('Photo downloads paused');
+    }
+    try {
+      final result = await operation().timeout(const Duration(seconds: 18));
+      failures = 0;
+      resume = null;
+      return result;
+    } catch (e) {
+      if (e is TimeoutException ||
+          e is FirebaseException &&
+              [
+                'unavailable',
+                'deadline-exceeded',
+                'retry-limit-exceeded',
+              ].contains(e.code)) {
+        if (++failures >= 3) {
+          resume = DateTime.now().add(const Duration(seconds: 20));
+          failures = 0;
+        }
+      }
+      rethrow;
+    }
+  }
+}
+
+Future<Uint8List?> readPhoto(String path) =>
+    photoGuard.run(() => fetchPhoto(path));
+Future<Uint8List?> fetchPhoto(String path) async {
   if (!usePhotoDocuments) return storage.ref(path).getData(8388608);
   final image = await photoDocument(path).get();
   return (image['image'] as Blob).bytes;
 }
 
 class _PhotoState extends State<Photo> {
-  late final bytes = cachedPhoto(widget.path);
+  late Future<Uint8List?> bytes = cachedPhoto(widget.path);
   @override
   Widget build(BuildContext context) => FutureBuilder<Uint8List?>(
     future: bytes,
     builder: (_, s) => s.hasError
-        ? note('Photo unavailable')
+        ? Center(
+            child: TextButton.icon(
+              onPressed: () => setState(() => bytes = cachedPhoto(widget.path)),
+              icon: const Icon(Icons.refresh),
+              label: const Text('Retry photo'),
+            ),
+          )
         : !s.hasData
         ? loading
         : GestureDetector(

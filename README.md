@@ -1,8 +1,14 @@
-# Cloth Crafter Online · Android 1.2.1
+# Cloth Crafter Online · Android 1.5.2
 
-[Download the signed Android APK](https://github.com/garganurag2005/Cloth-Crafter-Flutter/raw/refs/heads/main/Cloth-Crafter-Online-1.2.1.apk) · [Download the source ZIP](./Cloth-Crafter-Online-1.2.1-source.zip) · [Developer setup](./cloth_crafter/README.md)
+[Download the signed Android APK](https://github.com/garganurag2005/Cloth-Crafter-Flutter/raw/refs/heads/main/Cloth-Crafter-Online-1.5.2.apk) · [Download the source ZIP](./Cloth-Crafter-Online-1.5.2-source.zip) · [Developer setup](./cloth_crafter/README.md)
 
 Cloth Crafter connects customers, tailors and boutiques. Customers can request custom clothing, compare a quote with a delivery date, chat about an order and review delivered work. Boutiques can post openings and manage tailor applications.
+
+## Location and photo choices
+
+Tap **Use my location** to fill in the city on Android, or type it manually. The app requests approximate location and saves only the city when you submit the form.
+
+**Add photo** lets you choose **Allow only while using this app**, **Ask every time**, or **Don't allow**. Use **Change photo permission** to update your choice. Only selected photos are shared with the app.
 
 ## Explore sample outfits
 
@@ -10,7 +16,7 @@ In Discover, tap the emerald Anarkali, indigo dress, rose lehenga or burgundy go
 
 ## Use the online app
 
-1. Install **Cloth-Crafter-Online-1.2.1.apk** on each Android phone and open **Cloth Crafter Online**.
+1. Install **Cloth-Crafter-Online-1.5.2.apk** on each Android phone and open **Cloth Crafter Online**.
 2. Choose **Create an account** on the first phone. Select your role carefully because it is permanent for that account.
 3. On another phone, choose **Sign in** with the same email and password.
 
@@ -20,5 +26,5 @@ The online app works over Wi-Fi or mobile data without a laptop or USB connectio
 
 Open the [Flutter project](./cloth_crafter/) for the current source, Firebase rules, tests and setup guide. The signed APK uses Firebase Authentication and Cloud Firestore. Compressed photos are limited to 900 KB each. The app records agreed quotes in whole Indian rupees and does not collect payments.
 
-The online package is `com.clothcrafter.cloth_crafter.online`. The APK is stored with Git LFS. Its SHA-256 checksum is `74c1dcfb6e0d7422278ccd1419b5c350c0a422fae07ceb3b82ae46c602e05a8e`.
+The online package is `com.clothcrafter.cloth_crafter.online`. The APK is stored with Git LFS. Its SHA-256 checksum is `d4c1a9f5ef986e16c300664392e978778e7d7a88c5bc60a4a8e966b30d712e46`.
 

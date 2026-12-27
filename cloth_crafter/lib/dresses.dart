@@ -70,7 +70,7 @@ const dresses = [
 ];
 
 class DressShelf extends StatelessWidget {
-  final ValueChanged<Dress> select;
+  final ValueChanged<Dress>? select;
   const DressShelf(this.select, {super.key});
   @override
   Widget build(BuildContext context) => Column(
@@ -112,10 +112,14 @@ class DressShelf extends StatelessWidget {
                       note('Care • ${d.care}'),
                       FilledButton(
                         onPressed: () {
-                          select(d);
+                          select?.call(d);
                           context.pop();
                         },
-                        child: const Text('Use this design'),
+                        child: Text(
+                          select == null
+                              ? 'Back to samples'
+                              : 'Use this design',
+                        ),
                       ),
                     ]),
                   ),

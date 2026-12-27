@@ -35,6 +35,11 @@ class _EditorState extends State<Editor> {
     final date = widget.dateKey;
     return page(widget.title, [
       heading(widget.title),
+      for (final d in dresses)
+        if (widget.initial["notes"].toString().startsWith("[CC-${d.code}]"))
+          note(
+            "Include ${d.measure.toLowerCase()}. Keep [CC-${d.code}] in the instructions to share the sample.",
+          ),
       for (final entry in widget.fields.entries)
         Padding(
           padding: const EdgeInsets.only(bottom: 14),

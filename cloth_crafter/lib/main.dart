@@ -14,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 part 'profiles.dart';
+part 'dresses.dart';
 part 'workflows.dart';
 part 'forms.dart';
 

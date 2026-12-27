@@ -96,3 +96,7 @@ Discovery searches loaded results with a 320 ms delay. Load more expands the liv
 For the local emulator use firebase.demo.json and tool/demo.throttled.mjs together. They test a one-second per-sender cooldown on each conversation. The live APK enforces a UI cooldown. Live rules remain compatible with older clients. The alternate rules require all clients to use --dart-define=CHAT_LIMIT=true first. Never deploy the alternate rules while older clients still need to send messages.
 
 For a local web preview run flutter build web --no-web-resources-cdn and node tool/serve.mjs with Node 22. The preview caches the build in memory and serves Brotli to compatible browsers. After a successful rebuild run New-Item build/web/.ready -ItemType File -Force in PowerShell. Missing or empty entry files keep the previous preview in memory until restart. This check does not detect runtime errors or roll back Android installations.
+
+## Dress inspiration in 1.2.1
+
+From a customer account open Discover and tap a photo. Pinch to zoom. Each illustrated design includes occasion, fabric suggestions, styling, care, measurements and example stitching estimates in INR. Select Use this design, choose an available maker and request the outfit. Enter measurements with units and the preferred date before submitting. Keep the sample code at the start of the instructions so both participants on 1.2.1 can see the image. The four bundled images work without a separate photo download. The maker confirms the actual quote and delivery date.

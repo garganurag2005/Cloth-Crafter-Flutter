@@ -4,13 +4,15 @@ Data status(String s) => {
   'status': s,
   'history': {s: FieldValue.serverTimestamp()},
 };
-Widget request(String peer, String provider, String name) {
+Widget request(String peer, String provider, String name, [Dress? design]) {
   final ref = db.collection('orders').doc();
   return Editor(
     'New request',
     {
       'title': 'Garment type',
-      'measurements': 'Measurements with units',
+      'measurements': design == null
+          ? 'Measurements with units'
+          : 'Measurements (cm or inches)',
       'notes': 'Special instructions (optional)',
     },
     (data) => ref.set({
@@ -21,7 +23,11 @@ Widget request(String peer, String provider, String name) {
       'name': name,
       ...status('Requested'),
     }),
-    initial: const {'service': 'Stitching', 'notes': ''},
+    initial: {
+      'service': design == null ? 'Stitching' : 'Custom outfit',
+      if (design != null) 'title': design.name,
+      'notes': design?.brief ?? '',
+    },
     dateKey: 'preferred',
     photoPath: 'references/$me/${ref.id}',
     submit: 'Send request',
@@ -226,6 +232,9 @@ class Thread extends StatelessWidget {
                 "${d['name']} • ${d['provider']}\n${d['service']} • Preferred ${day(d['preferred'])}",
               ),
               Text("Measurements\n${d['measurements']}"),
+              for (final dress in dresses)
+                if (d['notes'].toString().startsWith('[CC-${dress.code}]'))
+                  SizedBox(height: 250, child: dress.photo()),
               note(d['notes']),
               if (d['photos'].isNotEmpty)
                 gallery("references/${d['owner']}/${ref.id}", d['photos']),

@@ -135,6 +135,7 @@ class Discover extends StatefulWidget {
 }
 
 class _DiscoverState extends State<Discover> {
+  Dress? selected;
   final filters = {'city': '', 'services': '', 'skills': ''};
   String type = 'All';
   Timer? timer;
@@ -147,6 +148,17 @@ class _DiscoverState extends State<Discover> {
   @override
   Widget build(BuildContext context) => Column(
     children: [
+      DressShelf((d) => setState(() => selected = d)),
+      if (selected != null)
+        ListTile(
+          title: Text(selected!.name),
+          subtitle: const Text("Choose a maker below to request this design."),
+          trailing: IconButton(
+            tooltip: "Clear design",
+            icon: const Icon(Icons.close),
+            onPressed: () => setState(() => selected = null),
+          ),
+        ),
       Wrap(
         spacing: 8,
         children: [
@@ -224,7 +236,11 @@ class _DiscoverState extends State<Discover> {
                               trailing: const Icon(Icons.chevron_right),
                               onTap: () => open(
                                 context,
-                                ProviderView(p.id, customer: widget.customer),
+                                ProviderView(
+                                  p.id,
+                                  customer: widget.customer,
+                                  design: selected,
+                                ),
                               ),
                             ),
                           ],
@@ -241,7 +257,8 @@ class _DiscoverState extends State<Discover> {
 class ProviderView extends StatelessWidget {
   final String id;
   final String? customer;
-  const ProviderView(this.id, {this.customer, super.key});
+  final Dress? design;
+  const ProviderView(this.id, {this.customer, this.design, super.key});
   @override
   Widget build(BuildContext context) => page('Maker profile', [
     record(
@@ -259,8 +276,11 @@ class ProviderView extends StatelessWidget {
             note('Currently unavailable')
           else if (customer != null)
             FilledButton(
-              onPressed: () => open(context, request(id, p['name'], customer!)),
-              child: const Text('Request a quote'),
+              onPressed: () =>
+                  open(context, request(id, p['name'], customer!, design)),
+              child: Text(
+                design == null ? 'Request a quote' : 'Request ${design!.name}',
+              ),
             ),
           heading('Customer reviews'),
           listing(

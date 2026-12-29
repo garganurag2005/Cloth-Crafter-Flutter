@@ -76,6 +76,116 @@ class _EditorState extends State<Editor> {
   late final Data values = {...widget.initial};
   late final photos = List<String>.from(values['photos'] ?? []);
   final pending = <XFile>[];
+  final editors = <String, TextEditingController>{};
+  final history = <String, List<TextEditingValue>>{};
+  final last = <String, TextEditingValue>{};
+  final points = <String, Offset>{};
+  TextEditingController editorFor(String key) => editors.putIfAbsent(key, () {
+    final c = TextEditingController(text: values[key]?.toString() ?? '');
+    last[key] = c.value;
+    history[key] = [];
+    c.addListener(() {
+      final old = last[key]!;
+      if (old.text != c.text) {
+        final stack = history[key]!;
+        stack.add(old);
+        if (stack.length > 30) {
+          stack.removeAt(0);
+        }
+        values[key] = c.text.trim();
+      }
+      last[key] = c.value;
+    });
+    return c;
+  });
+  void restore(String key) {
+    final stack = history[key]!;
+    if (stack.isEmpty) return;
+    final old = stack.removeLast();
+    final cursor = old.selection.isValid
+        ? old.selection.start
+        : old.text.length;
+    final value = TextEditingValue(
+      text: old.text,
+      selection: TextSelection.collapsed(offset: cursor),
+    );
+    last[key] = value;
+    values[key] = value.text.trim();
+    editors[key]!.value = value;
+  }
+
+  void placeCursor(String key, BuildContext field) {
+    final point = points.remove(key);
+    final c = editors[key]!;
+    if (point == null || c.selection.isCollapsed) return;
+    EditableTextState? target;
+    void find(Element e) {
+      if (e is StatefulElement && e.state is EditableTextState) {
+        target = e.state as EditableTextState;
+        return;
+      }
+      if (target == null) {
+        e.visitChildren(find);
+      }
+    }
+
+    field.visitChildElements(find);
+    final state = target;
+    if (state != null) {
+      final pos = state.renderEditable.getPositionForPoint(point);
+      state.hideToolbar();
+      c.selection = TextSelection.fromPosition(pos);
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in editors.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Widget requestField(String key, String label) {
+    final c = editorFor(key);
+    return Builder(
+      builder: (field) => Listener(
+        onPointerDown: (e) {
+          if (e.kind == PointerDeviceKind.touch) {
+            points[key] = e.position;
+          } else {
+            points.remove(key);
+          }
+        },
+        child: TextFormField(
+          controller: c,
+          selectAllOnFocus: false,
+          onTapAlwaysCalled: true,
+          onTap: () => placeCursor(key, field),
+          autocorrect: key != 'measurements',
+          enableSuggestions: key != 'measurements',
+          keyboardType: TextInputType.multiline,
+          minLines: key == 'measurements' ? 3 : 1,
+          maxLines: key == 'measurements' ? 8 : 4,
+          maxLength: 2000,
+          decoration: InputDecoration(
+            labelText: label,
+            counterText: '',
+            alignLabelWithHint: true,
+            suffixIcon: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: c,
+              builder: (_, v, child) => IconButton(
+                tooltip: 'Undo edit',
+                icon: const Icon(Icons.undo),
+                onPressed: history[key]!.isEmpty ? null : () => restore(key),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<bool> approvePhoto({bool settings = false}) async {
     if (!settings && photoConsent.value != 'ask') {
       return photoConsent.value == 'active';
@@ -136,7 +246,9 @@ class _EditorState extends State<Editor> {
       for (final entry in widget.fields.entries)
         Padding(
           padding: const EdgeInsets.only(bottom: 14),
-          child: entry.key == 'city'
+          child: widget.fields.containsKey('measurements')
+              ? requestField(entry.key, entry.value)
+              : entry.key == 'city'
               ? CityField(
                   label: entry.value,
                   initial: values['city']?.toString() ?? '',
@@ -150,6 +262,10 @@ class _EditorState extends State<Editor> {
                   maxLength: 2000,
                   decoration: InputDecoration(
                     labelText: entry.value,
+                    helperText: entry.key == 'shopAddress'
+                        ? 'Visible to signed-in users. Enter shop number, street, landmark and PIN code.'
+                        : null,
+                    helperMaxLines: 3,
                     counterText: '',
                   ),
                   keyboardType: entry.key == 'amount'
@@ -250,13 +366,21 @@ class _EditorState extends State<Editor> {
       ],
       ActionButton(widget.submit, () async {
         for (final e in widget.fields.entries) {
-          if (e.key != 'notes' &&
+          if (e.key != 'shopAddress' &&
+              e.key != 'notes' &&
               (values[e.key] ?? '').toString().trim().isEmpty) {
             throw 'Enter ${e.value}';
           }
         }
         if (date != null && values[date] == null) throw 'Select a date';
         final data = {...values};
+        if (widget.fields.containsKey('shopAddress') &&
+            (data['shopAddress'] ?? '').toString().trim().isEmpty) {
+          data.remove('shopAddress');
+        }
+        if ((data['shopAddress'] ?? '').toString().length > 300) {
+          throw 'Use up to 300 characters for the shop address.';
+        }
         if (data.containsKey('amount')) {
           final amount = int.tryParse(data['amount'].toString()) ?? 0;
           if (amount <= 0) throw 'Enter a positive whole amount';

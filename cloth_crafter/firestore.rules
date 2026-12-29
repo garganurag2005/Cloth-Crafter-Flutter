@@ -44,7 +44,8 @@ service cloud.firestore {
   match /providers/{id}{
    allow read: if signed();
    allow create,update: if uid()==id && role(id) in ['Tailor','Boutique'] && next().role==role(id)
-   && next().keys().hasOnly(['name','city','role','services','skills','prices','experience','available','photos'])
+   && next().keys().hasOnly(['name','city','role','services','skills','prices','experience','available','photos','shopAddress'])
+   && (!('shopAddress' in next()) || (str(next().shopAddress) && next().shopAddress.size()<=300))
    && str(next().name) && str(next().city) && str(next().services) && str(next().skills) && str(next().prices)
    && str(next().experience) && next().available is bool && next().photos is list && next().photos.size()<=8;
   }

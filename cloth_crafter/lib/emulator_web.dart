@@ -20,3 +20,7 @@ external void _setItem(JSString key, JSString value);
 bool readPhotoBlock() => _getItem('cloth.photoBlocked'.toJS)?.toDart == 'yes';
 void storePhotoBlock(bool value) =>
     _setItem('cloth.photoBlocked'.toJS, (value ? 'yes' : 'no').toJS);
+@JS('window.open')
+external void _openMap(JSString url, JSString target, JSString features);
+void launchWebMap(String url) =>
+    _openMap(url.toJS, '_blank'.toJS, 'noopener,noreferrer'.toJS);

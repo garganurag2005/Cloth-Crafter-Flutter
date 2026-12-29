@@ -13,6 +13,17 @@ class MainActivity : FlutterActivity() {
  private val encoder = Executors.newSingleThreadExecutor()
  override fun configureFlutterEngine(engine: FlutterEngine) {
   super.configureFlutterEngine(engine)
+  MethodChannel(engine.dartExecutor.binaryMessenger,"cloth/maps").setMethodCallHandler { call,result ->
+   val uri = android.net.Uri.parse(call.arguments as? String ?: "")
+   if (call.method != "directions" || uri.scheme != "https" || uri.host != "www.google.com" || uri.path != "/maps/dir/") {
+    result.notImplemented()
+   } else {
+    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW,uri)
+    val opened = runCatching { startActivity(intent.setPackage("com.google.android.apps.maps")) }
+     .recoverCatching { startActivity(intent.setPackage(null)) }.isSuccess
+    if (opened) result.success(null) else result.error("unavailable",null,null)
+   }
+  }
   val prefs = getSharedPreferences("photo_consent", MODE_PRIVATE)
   MethodChannel(engine.dartExecutor.binaryMessenger, "cloth/photoConsent").setMethodCallHandler { call, result ->
    when (call.method) {
@@ -89,10 +100,10 @@ class MainActivity : FlutterActivity() {
  private fun locateCity() {
   if (!allowed()) { finishCity(null, "denied"); return }
   val manager = getSystemService(LOCATION_SERVICE) as android.location.LocationManager
-  val provider = listOf("fused",android.location.LocationManager.NETWORK_PROVIDER).firstOrNull {
+  val providers = listOf("fused",android.location.LocationManager.NETWORK_PROVIDER).filter {
    manager.allProviders.contains(it) && manager.isProviderEnabled(it)
   }
-  if (provider == null) { finishCity(null,"disabled"); return }
+  if (providers.isEmpty()) { finishCity(null,"disabled"); return }
   if (!android.location.Geocoder.isPresent()) { finishCity(null,"unavailable"); return }
   val ticket = generation
   val callback = object : android.location.LocationListener {
@@ -100,23 +111,35 @@ class MainActivity : FlutterActivity() {
     if (generation != ticket || listener !== this) return
     stopUpdates()
     geocoding.execute {
-     val city = runCatching {
-      val address = android.location.Geocoder(applicationContext, java.util.Locale.ENGLISH)
-       .getFromLocation(location.latitude, location.longitude, 1)?.firstOrNull()
-      address?.locality ?: address?.subAdminArea
-     }.getOrNull()
+     var city: String? = null
+     for (attempt in 0..2) {
+      val addresses = runCatching {
+       android.location.Geocoder(applicationContext, if(attempt==1) java.util.Locale.getDefault() else java.util.Locale.ENGLISH)
+        .getFromLocation(location.latitude,location.longitude,5)
+      }.getOrNull().orEmpty()
+      city = addresses.mapNotNull { it.locality }.firstOrNull { it.isNotBlank() }
+       ?: addresses.mapNotNull { it.subAdminArea }.firstOrNull { it.isNotBlank() }
+      if (!city.isNullOrBlank() || attempt==2) break
+      Thread.sleep(750)
+     }
      ui.post { if (ticket == generation) finishCity(city,"unavailable") }
     }
    }
    override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
    override fun onProviderEnabled(provider: String) {}
-   override fun onProviderDisabled(provider: String) { if (listener === this) finishCity(null,"disabled") }
+   override fun onProviderDisabled(provider: String) { if (listener === this && providers.none { manager.isProviderEnabled(it) }) finishCity(null,"disabled") }
   }
   listener = callback
   ui.postDelayed(expired,20000)
-  try {
-   manager.requestLocationUpdates(provider,0L,0f,callback,android.os.Looper.getMainLooper())
-  } catch (_: RuntimeException) { finishCity(null,"unavailable") }
+  val recent = providers.mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }
+   .filter { (android.os.SystemClock.elapsedRealtimeNanos()-it.elapsedRealtimeNanos) in 0L..120000000000L }
+   .maxByOrNull { it.elapsedRealtimeNanos }
+  if(recent!=null){callback.onLocationChanged(recent);return}
+  var started=false
+  for(provider in providers){
+   if(runCatching { manager.requestLocationUpdates(provider,0L,0f,callback,android.os.Looper.getMainLooper()) }.isSuccess) started=true
+  }
+  if(!started) finishCity(null,"unavailable")
  }
  override fun onStop() {
   if (listener != null) finishCity(null,"unavailable")

@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'dart:async';
 import 'package:flutter/services.dart';
 
@@ -64,6 +65,7 @@ Future<void> main() async {
               storageBucket: 'demo-cloth.appspot.com',
             )
           : const FirebaseOptions(
+              authDomain: kIsWeb ? String.fromEnvironment('AUTH_DOMAIN') : null,
               apiKey: String.fromEnvironment('API_KEY'),
               appId: String.fromEnvironment('APP_ID'),
               messagingSenderId: String.fromEnvironment('SENDER_ID'),
@@ -95,7 +97,7 @@ final router = GoRouter(
       path: '/view',
       pageBuilder: (_, s) => CustomTransitionPage<void>(
         key: s.pageKey,
-        child: s.extra as Widget,
+        child: s.extra is Widget ? s.extra as Widget : const Gate(),
         transitionDuration: const Duration(milliseconds: 200),
         reverseTransitionDuration: const Duration(milliseconds: 160),
         transitionsBuilder: (c, a, b, child) =>
@@ -353,7 +355,7 @@ class Login extends StatefulWidget {
 
 class _LoginState extends State<Login> {
   String email = '', password = '';
-  bool create = false;
+  bool create = kIsWeb && Uri.base.queryParameters['app'] == 'signup';
   @override
   Widget build(BuildContext context) => page('Cloth Crafter', [
     const BrandPanel(

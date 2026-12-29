@@ -8,6 +8,7 @@ Widget profileForm(String role, Ref ref, Data p) {
       'name': role == 'Boutique' ? 'Boutique name' : 'Full name',
       'city': 'City',
       if (provider) ...{
+        'shopAddress': 'Shop address (optional)',
         'skills': 'Skills & specialties',
         'experience': 'Experience',
         'services': 'Services offered',
@@ -77,6 +78,48 @@ class _HomeState extends State<Home> {
               children: [
                 Text(
                   '${widget.role.toUpperCase()}   /   ${widget.profile['name']}',
+                ),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.location_on_outlined),
+                    title: Text(
+                      widget.profile['city']?.toString().trim().isNotEmpty ==
+                              true
+                          ? widget.profile['city']
+                          : 'Set your city',
+                    ),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (!customer)
+                          Text(
+                            widget.profile['shopAddress']
+                                        ?.toString()
+                                        .trim()
+                                        .isNotEmpty ==
+                                    true
+                                ? widget.profile['shopAddress']
+                                : 'Add shop address for Google Maps',
+                          ),
+                        Text(
+                          'Edit location',
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => open(
+                      context,
+                      profileForm(
+                        widget.role,
+                        widget.profileRef,
+                        widget.profile,
+                      ),
+                    ),
+                  ),
                 ),
                 if (!customer && tab == 'Orders') const DressShelf(null),
                 heading(switch (tab) {
@@ -288,6 +331,7 @@ class ProviderView extends StatelessWidget {
         children: [
           if (p['photos'].isNotEmpty) gallery('portfolio/$id', p['photos']),
           heading(p['name']),
+          directions(p),
           Text("${p['role']} • ${p['city']}"),
           note("${p['skills']}\n${p['experience']}"),
           Text(p['services']),
@@ -315,4 +359,56 @@ class ProviderView extends StatelessWidget {
       ),
     ),
   ]);
+}
+
+Uri? mapDestination(Data p) {
+  final address = (p['shopAddress'] as String?)?.trim() ?? '';
+  if (address.isEmpty) return null;
+  final city = p['city'].toString().trim();
+  return Uri.https('www.google.com', '/maps/dir/', {
+    'api': '1',
+    'destination': address.toLowerCase().contains(city.toLowerCase())
+        ? address
+        : '$address, $city',
+  });
+}
+
+Widget directions(Data p) {
+  final uri = mapDestination(p);
+  if (uri == null) {
+    return note('Shop address not listed. Ask the maker before visiting.');
+  }
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SelectableText(p['shopAddress']),
+      Builder(
+        builder: (context) => OutlinedButton.icon(
+          icon: const Icon(Icons.directions),
+          label: const Text('Get directions'),
+          onPressed: () async {
+            if (kIsWeb) {
+              launchWebMap(uri.toString());
+              return;
+            }
+            try {
+              await const MethodChannel(
+                'cloth/maps',
+              ).invokeMethod<void>('directions', uri.toString());
+            } on PlatformException {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Open Google Maps or a browser and enter the shop address.',
+                    ),
+                  ),
+                );
+              }
+            }
+          },
+        ),
+      ),
+    ],
+  );
 }

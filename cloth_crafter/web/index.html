@@ -1,9 +1,18 @@
-﻿<!doctype html>
-<html lang="en"><head>
-<base href="/">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cloth Crafter</title>
-<style>body{background:#fff9ef;color:#532244;font:20px Georgia}p{margin-top:40vh}</style>
-</head><body><script src="flutter_bootstrap.js" async></script></body></html>
-
+<!doctype html>
+<html lang="en"><head><base href="/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cloth Crafter | Custom tailoring and boutique jobs</title>
+<meta name="description" content="Explore local tailors, request a custom outfit, track your order or apply for boutique jobs.">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fffaf3;color:#482037;font:16px/1.55 system-ui,sans-serif}main,nav,footer{width:min(1180px,90%);margin:auto}a{color:inherit;text-decoration:none}nav,footer,.links{display:flex;align-items:center;justify-content:space-between;gap:24px}nav{padding:24px 0;border-bottom:1px solid #decbc7}.brand{font:bold 28px Georgia;letter-spacing:-1px}.brand span{color:#a34e63}.btn{display:inline-block;color:white;background:#58203f;padding:13px 24px;border-radius:40px;font-weight:600}.btn:hover{background:#843958}a:hover{text-decoration:underline}section{padding:62px 0}#home{display:grid;grid-template-columns:1.05fr 1fr;align-items:center;gap:6%}h1,h2,h3{font:normal clamp(45px,5.6vw,80px)/1.06 Georgia;margin:18px 0;letter-spacing:-.04em}em{color:#97405d}h2{font-size:clamp(35px,4vw,52px);margin:0 0 30px}h3{font-size:27px;letter-spacing:-.02em}p{color:#654d55;max-width:49ch;margin:15px 0 28px}.eyebrow{font-weight:650;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#914356}.hero{width:100%;aspect-ratio:1.08;object-fit:cover;border-radius:46% 46% 4px 4px;object-position:center 36%}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:26px}.grid img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:8px}section+section,footer{border-top:1px solid #decbc7}footer{padding:28px 0}.link{font-weight:650;text-decoration:underline;text-underline-offset:5px}#loading{display:none;text-align:center;padding:30vh 16px}.app #landing{display:none}.app #loading{display:block}
+@media(max-width:760px){.links a:not(.btn){display:none}.brand{font-size:24px}nav{padding:15px 0}.btn{padding:11px 18px}#home,.grid{display:block}section{padding:36px 0}.hero{margin-top:30px}.grid img{aspect-ratio:1.15}.grid article+article{margin-top:32px}footer{font-size:14px}}
+</style><script>if(new URLSearchParams(location.search).has('app')||location.hash.startsWith('#/'))document.documentElement.className='app'</script></head>
+<body><div id="landing"><nav><a class="brand" href="/">Cloth <span>Crafter</span></a><div class="links"><a href="#designs">Designs</a><a href="#work">For makers</a><a class="btn" href="/?app=login">Sign in</a></div></nav>
+<main><section id="home"><div><div class="eyebrow">Made to measure</div><h1>Your style,<br><em>stitched locally.</em></h1><p>Find a tailor or boutique in your city. Share your measurements and a reference photo, then review the price and delivery date before you commit.</p><a class="btn" href="/?app=signup">Create an account</a>　<a class="link" href="#designs">See designs</a></div>
+<img class="hero" alt="Emerald Anarkali design" src="assets/tool/dresses/anarkali.png"></section>
+<section id="designs"><h2>Ideas for your next outfit</h2><div class="grid">
+<article><img loading="lazy" alt="Indigo dress" src="assets/tool/dresses/indigo.png"><h3>Indigo dress</h3>Daywear · ₹700–1,400</article><article><img loading="lazy" alt="Rose lehenga" src="assets/tool/dresses/lehenga.png"><h3>Rose lehenga</h3>Weddings · ₹3,000–6,000</article><article><img loading="lazy" alt="Burgundy gown" src="assets/tool/dresses/satin.png"><h3>Burgundy gown</h3>Evening wear · ₹1,800–3,500</article></div>
+<p>Sample stitching estimates exclude fabric and trims. Your maker confirms the final quote.</p><a class="link" href="/?app=login">Sign in to request a quote</a></section>
+<section id="work"><h2>How Cloth Crafter works</h2><div class="grid"><article><h3>Customers</h3><p>Choose a design in Discover. Chat with your maker, track the work and leave a review after delivery.</p></article><article><h3>Tailors</h3><p>Show your portfolio, send quotes and apply for jobs with your existing profile.</p></article><article><h3>Boutique owners</h3><p>Manage custom orders, post openings and shortlist applicants for your studio.</p></article></div><a class="btn" href="/?app=signup">Get started</a></section></main>
+<footer>Cloth Crafter<a class="link" href="/?app=login">Open my dashboard</a></footer></div>
+<div id="loading">Opening Cloth Crafter…<br><a href="/">Back to home</a></div>
+<script>if(document.documentElement.className==='app'){document.querySelector('#landing').remove();window.addEventListener('flutter-first-frame',()=>document.querySelector('#loading')?.remove());let script=document.createElement('script');script.src='flutter_bootstrap.js';document.body.append(script)}</script></body></html>

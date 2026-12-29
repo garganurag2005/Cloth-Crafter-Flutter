@@ -268,6 +268,7 @@ class Thread extends StatelessWidget {
               note(
                 "${d['name']} • ${d['provider']}\n${d['service']} • Preferred ${day(d['preferred'])}",
               ),
+              if (owner) record(doc("providers/${d['peer']}"), directions),
               Text("Measurements\n${d['measurements']}"),
               for (final dress in dresses)
                 if (d['notes'].toString().startsWith('[CC-${dress.code}]'))

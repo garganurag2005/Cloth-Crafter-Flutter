@@ -14,6 +14,11 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'dart:typed_data';
+import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
+import 'package:record/record.dart';
+import 'package:audioplayers/audioplayers.dart' hide Source;
+part 'voice.dart';
 part 'profiles.dart';
 part 'dresses.dart';
 part 'workflows.dart';

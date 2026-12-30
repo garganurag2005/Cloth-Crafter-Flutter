@@ -353,6 +353,7 @@ class Thread extends StatelessWidget {
                 ),
               ),
             heading('Conversation'),
+            VoicePanel(ref, key: ValueKey(ref.path)),
             Chat(ref),
           ],
         );
@@ -397,7 +398,10 @@ class _ChatState extends State<Chat> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(m['text']),
+                    if (m['voice'] is Blob)
+                      VoiceClip(m['voice'], key: ValueKey(m['voice']))
+                    else
+                      Text(m['text']),
                     if (m['author'] == me)
                       Text(
                         m['_pending'] == true ? 'Sending…' : 'Sent',

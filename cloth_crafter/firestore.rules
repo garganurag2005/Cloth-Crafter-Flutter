@@ -89,10 +89,31 @@ service cloud.firestore {
    allow update: if uid()==resource.data.peer && changed(['status','history']) &&
     (step('Applied',['Shortlisted','Hired','Rejected']) || step('Shortlisted',['Hired','Rejected']));
   }
+  match /{kind}/{id}/calls/current {
+   function participant(){return kind in ['orders','applications'] && member(get(/databases/$(db)/documents/$(kind)/$(id)).data);}
+   function sdp(value){return value is string && value.size()>0 && value.size()<=32000;}
+   function incoming(){
+    return next().keys().hasOnly(['caller','session','offer','started'])
+     && next().caller==uid() && next().session.matches('[A-Za-z0-9]{20}')
+     && sdp(next().offer) && next().started==request.time;
+   }
+   function stale(){return request.time>=resource.data.started+duration.value(('answer' in resource.data)?3600:45,'s');}
+   allow get: if participant();
+   allow create: if participant() && incoming();
+   allow update: if participant() && ((stale() && incoming() && resource.data.session!=next().session)
+    || (!stale() && !('answer' in resource.data) && resource.data.caller!=uid() && changed(['answer']) && sdp(next().answer)));
+   allow delete: if participant();
+  }
+  function validMessage(){
+   return next().author==uid() && next().time==request.time &&
+    ((next().keys().hasOnly(['author','text','time']) && str(next().text))
+    || (next().keys().hasOnly(['author','text','time','voice']) && next().text=='Voice message'
+      && next().voice is bytes && next().voice.size()>44 && next().voice.size()<=640044));
+  }
   match /{kind}/{id}/messages/{msg}{
    function participant(){return kind in ['orders','applications'] && member(get(/databases/$(db)/documents/$(kind)/$(id)).data);}
    allow read: if participant();
-   allow create: if participant() && next().keys().hasOnly(['author','text','time']) && next().author==uid() && str(next().text) && next().time==request.time;
+   allow create: if participant() && validMessage();
   }
  }
 }

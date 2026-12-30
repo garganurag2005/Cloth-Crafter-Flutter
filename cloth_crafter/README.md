@@ -108,3 +108,10 @@ New profile setup offers to find the city. Existing profiles, job creation and c
 ## Photo consent (1.5.2)
 
 Add photo asks before opening the system picker. Allow only while using this app lasts until the app goes into the background or signs out. Opening the system picker itself does not reset it. Ask every time prompts again on the next selection. Don't allow blocks new selections until Change photo permission is used. This is an app preference, not access to the entire gallery.
+## Voice messages and live calls
+
+Open an order or job application and scroll to Conversation. Choose Voice message, grant microphone access, then stop and preview the recording before sending. Clips stop after 20 seconds. Only chat participants can access the saved WAV files through Firestore rules. Each second uses about 32 KB of document data. Older clients display the text "Voice message".
+
+For live audio, both participants need to keep the same conversation open on updated clients. Choose Voice call, then Answer on the other device. Use Mute or Hang up during the call. On Android, leaving the app ends the call. Unanswered invitations expire after 45 seconds and a call lasts up to one hour. There are no background notifications. WebRTC uses Google's public STUN service for direct connections. Participants may learn each other's network addresses. There is no TURN relay, so some networks cannot connect. The app does not record calls. Firestore stores the connection details until hangup or replacement of a stale call.
+
+Deploy the matching Firestore rules before testing. Use two accounts in an order or application. Check recording, playback, decline, answer, mute and hangup on the target devices. For the web, use HTTPS or localhost for microphone access.

@@ -1,6 +1,6 @@
 import {initializeApp} from 'firebase/app';
 import {getAuth,connectAuthEmulator,createUserWithEmailAndPassword,signInWithEmailAndPassword} from 'firebase/auth';
-import {getFirestore,connectFirestoreEmulator,doc,getDoc,setDoc,updateDoc,serverTimestamp,Timestamp,collection,query,where,getDocs} from 'firebase/firestore';
+import {Bytes,deleteDoc,getFirestore,connectFirestoreEmulator,doc,getDoc,setDoc,updateDoc,serverTimestamp,Timestamp,collection,query,where,getDocs} from 'firebase/firestore';
 import {getStorage,connectStorageEmulator,ref,uploadBytes,getBytes} from 'firebase/storage';
 import assert from 'node:assert/strict';
 
@@ -59,6 +59,21 @@ await denied(step(t,o,'In progress',{amount:1000}));
 await chat(t,o); await chat(c,o); await denied(chat(b,o));
 await denied(getDocs(collection(b.db,o+'/messages')));
 assert.equal((await getDocs(collection(c.db,o+'/messages'))).size,2);
+if(!process.env.CHAT_LIMIT){
+const call=o+'/calls/current', voice=o+'/messages/'+id();
+await c.write(voice,{author:c.uid,time:stamp(),voice:Bytes.fromUint8Array(new Uint8Array(200)),text:'Voice message'});
+assert.equal((await t.read(voice)).data().voice.toUint8Array().length,200);
+await denied(b.read(voice));
+await denied(c.write(o+'/messages/'+id(),{author:c.uid,time:stamp(),voice:Bytes.fromUint8Array(new Uint8Array(640045)),text:'Voice message'}));
+await c.write(call,{caller:c.uid,session:id(),offer:'offer',started:stamp()});
+await denied(b.read(call));await denied(c.edit(call,{answer:'self'}));
+await denied(t.edit(call,{offer:'replacement'}));
+await t.edit(call,{answer:'answer'});
+await denied(t.edit(call,{answer:'again'}));
+await denied(deleteDoc(doc(b.db,call)));
+await deleteDoc(doc(t.db,call));
+console.log('PASS private audio, size cap and call lifecycle');
+}
 const review={peer:t.uid,stars:5,text:'Perfect fit'};
 await denied(c.write('reviews/'+order,review));
 for(const state of ['In progress','Ready','Delivered'])await step(t,o,state);
